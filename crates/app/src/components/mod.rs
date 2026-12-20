@@ -4,6 +4,7 @@
 pub mod composer;
 pub mod message_list;
 pub mod reader;
+pub mod settings;
 pub mod setup;
 pub mod sidebar;
 pub mod status_bar;

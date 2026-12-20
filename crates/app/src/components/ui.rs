@@ -271,3 +271,26 @@ pub fn empty_state(path: &'static str, message: impl Into<SharedString>) -> Div 
         .child(icon(path, 28., theme::dim()))
         .child(div().text_sm().text_center().child(message.into()))
 }
+
+/// An on/off switch (attach `.on_click` to change it).
+pub fn toggle(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .w(px(34.))
+        .h(px(20.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .px(px(2.))
+        .rounded_full()
+        .cursor_pointer()
+        .border_1()
+        .when(on, |d| d.bg(rgb(theme::accent())).border_color(rgb(theme::accent())).justify_end())
+        .when(!on, |d| d.bg(rgb(theme::card())).border_color(rgb(theme::border_strong())).justify_start())
+        .child(
+            div()
+                .size(px(14.))
+                .rounded_full()
+                .bg(rgb(if on { theme::accent_text() } else { theme::muted() })),
+        )
+}

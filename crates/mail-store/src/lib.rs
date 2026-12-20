@@ -39,7 +39,20 @@ pub enum ThemePreference {
     Light,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+/// The sound played when new mail arrives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NotificationSound {
+    /// The system's "new mail" sound.
+    #[default]
+    Mail,
+    /// The system's general notification sound.
+    Notify,
+    /// A short chime.
+    Chime,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub theme: ThemePreference,
@@ -47,6 +60,34 @@ pub struct Settings {
     pub sidebar_open: Option<bool>,
     /// The user chose "Skip for now" on the first-run setup screen.
     pub setup_skipped: bool,
+    /// Closing the window keeps Freyr running in the system tray.
+    pub close_to_tray: bool,
+    /// Start with the OS session, hidden in the tray.
+    pub open_at_login: bool,
+    /// Desktop notifications for new mail while the window isn't focused.
+    pub notifications: bool,
+    /// Show sender and subject in notifications (off: "2 new messages").
+    pub notification_preview: bool,
+    /// Play a sound when new mail arrives.
+    pub sound: bool,
+    pub sound_choice: NotificationSound,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: ThemePreference::default(),
+            active_account: None,
+            sidebar_open: None,
+            setup_skipped: false,
+            close_to_tray: true,
+            open_at_login: false,
+            notifications: true,
+            notification_preview: true,
+            sound: true,
+            sound_choice: NotificationSound::default(),
+        }
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]

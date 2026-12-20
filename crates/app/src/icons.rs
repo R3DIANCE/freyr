@@ -47,6 +47,9 @@ icons! {
     KEY = "key-round.svg";
     BACK = "arrow-left.svg";
     GLOBE = "globe.svg";
+    SETTINGS = "settings.svg";
+    BELL = "bell.svg";
+    VOLUME = "volume-2.svg";
 }
 
 /// Bundled fonts, shared by the text system and the SVG renderer.

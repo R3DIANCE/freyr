@@ -29,6 +29,11 @@ Setup can be skipped on first launch and done later from the account menu.
 - Star, read/unread, archive, move to inbox, report spam, trash/restore, all applied
   immediately and rolled back if the server refuses
 - Compose, reply, reply all, forward; drafts are saved to the server when you close the editor
+- System tray (Windows, macOS) with an unread badge: close to tray, click to show or hide,
+  menu for compose, check mail, settings and quit; optional start at login
+- Desktop notifications for new mail (sender and subject, or a count only) and a choice
+  of system sounds
+- Settings panel (`Ctrl+,`): theme, tray, login item, notifications, sounds
 - Keyboard first: `j/k` move, `s` star, `u` read, `e` archive, `#` trash, `r` reply,
   `a` reply all, `f` forward, `c` compose, `/` search, `t` theme, `o` open in the web client
 

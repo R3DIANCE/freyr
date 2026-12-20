@@ -13,13 +13,15 @@ use std::{
     time::Duration,
 };
 
-use gpui::{Context, SharedString, Task};
+use gpui::{Context, EventEmitter, SharedString, Task};
 use mail_core::{
     labels, Account, DraftRef, Label, MailError, Mailbox, MessageBody, MessageSummary, OutgoingMessage, Profile,
     ProviderKind, ServerSettings,
 };
 use mail_gmail::OAuthClient;
 use mail_store::{Secrets, Settings, Store, ThemePreference};
+
+use crate::desktop::notify::NewMail;
 
 use crate::{
     providers::{Backend, Providers},
@@ -139,6 +141,18 @@ pub struct Mail {
 #[cfg(feature = "demo")]
 #[path = "demo.rs"]
 mod demo;
+
+/// Events for the shell (notifications, sounds, tray).
+pub enum MailEvent {
+    /// Messages that just arrived in an account's inbox, unread.
+    NewMail { account: String, items: Vec<NewMail> },
+}
+
+impl EventEmitter<MailEvent> for Mail {}
+
+/// Only mail this recent counts as "new": an old message that merely changed
+/// (and wasn't cached) must not raise a notification.
+const NEW_MAIL_WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
 
 impl Mail {
     pub fn new(cx: &mut Context<Self>) -> Self {
@@ -262,6 +276,22 @@ impl Mail {
                 log::error!("saving settings: {e}");
             }
         }
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Changes and saves settings.
+    pub fn update_settings(&mut self, f: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        f(&mut self.settings);
+        self.save_settings();
+        cx.notify();
+    }
+
+    /// Unread inbox messages across all accounts (for the tray badge).
+    pub fn total_unread(&self) -> u64 {
+        self.accounts.iter().map(|a| a.inbox_unread).sum()
     }
 
     pub fn setup_skipped(&self) -> bool {
@@ -639,6 +669,8 @@ impl Mail {
                 match result {
                     Ok((delta, fetched, unread)) => {
                         let mut new_unread = 0;
+                        let mut arrived = Vec::new();
+                        let cutoff = jiff::Timestamp::now().as_millisecond() - NEW_MAIL_WINDOW_MS;
                         if let Some(acc) = this.account_mut(&id) {
                             for gone in &delta.deleted {
                                 acc.messages.remove(gone);
@@ -649,6 +681,17 @@ impl Mail {
                                         let is_new = !acc.messages.contains_key(&m.id);
                                         if is_new && m.is_unread() && m.labels.contains(labels::INBOX) {
                                             new_unread += 1;
+                                            let from_me = m.from_addr.eq_ignore_ascii_case(&acc.account.email);
+                                            if m.date_ms >= cutoff && !from_me {
+                                                arrived.push(NewMail {
+                                                    from: if m.from_name.is_empty() {
+                                                        m.from_addr.clone()
+                                                    } else {
+                                                        m.from_name.clone()
+                                                    },
+                                                    subject: m.subject.clone(),
+                                                });
+                                            }
                                         }
                                         acc.messages.insert(m.id.clone(), m);
                                     }
@@ -665,6 +708,9 @@ impl Mail {
                         }
                         if let Some(sel) = selected {
                             this.reselect(&old, &sel, cx);
+                        }
+                        if !arrived.is_empty() {
+                            cx.emit(MailEvent::NewMail { account: id.clone(), items: arrived });
                         }
                         this.set_status(
                             StatusKind::Ok,

@@ -5,6 +5,7 @@
 //! Freyr: a native, multi-account Gmail client built with GPUI.
 
 mod components;
+mod desktop;
 mod icons;
 mod mail;
 mod providers;

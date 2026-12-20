@@ -22,7 +22,23 @@ log.workspace = true
 unicode-segmentation = "1.10"
 jiff = "0.2"
 env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+notify-rust = "4.19"
+raw-window-handle = "0.6"
+dirs.workspace = true
 
 [features]
 # Screenshot fixture with fictional sample data. Never enabled in release builds.
 demo = []
+
+# Desktop integration: notifications everywhere, tray on Windows and macOS.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.28", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Media_Audio",
+    "Win32_System_Registry",
+    "Win32_Security",
+] }

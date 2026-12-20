@@ -8,7 +8,7 @@ use crate::{
     icons::{self, icon},
     mail::{Mail, SignIn},
     theme,
-    workspace::{AddAccount, Compose, FocusSearch, Refresh, ToggleTheme, Workspace},
+    workspace::{AddAccount, Compose, FocusSearch, OpenSettings, Refresh, ToggleTheme, Workspace},
 };
 
 fn mailbox_icon(m: &Mailbox) -> &'static str {
@@ -172,6 +172,13 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                     ghost_icon("sync", icons::REFRESH)
                         .tooltip(tooltip("Refresh", None))
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.on_refresh(&Refresh, window, cx))),
+                )
+                .child(
+                    ghost_icon("sidebar-settings", icons::SETTINGS)
+                        .tooltip(tooltip("Settings", Some(if cfg!(target_os = "macos") { "⌘," } else { "Ctrl+," })))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.on_open_settings(&OpenSettings, window, cx)
+                        })),
                 ),
         )
         .child(

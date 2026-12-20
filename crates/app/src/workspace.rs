@@ -1,21 +1,27 @@
 //! Root view: owns the mail model, the search field and the composer, maps
 //! actions to model calls and lays out the components.
 
+use std::time::Duration;
+
 use gpui::{
     actions, div, prelude::*, px, rgb, App, Context, Entity, FocusHandle, Focusable, KeyBinding,
-    PathPromptOptions, ScrollHandle, Subscription, Window,
+    PathPromptOptions, ScrollHandle, Subscription, Task, Window,
 };
 use mail_core::{Mailbox, ProviderKind};
 
 use crate::{
     components::{
         composer::{self, ComposeInit, Composer, ComposerEvent},
-        message_list, reader, sidebar, status_bar,
+        message_list, reader, settings, sidebar, status_bar,
         text_input::{self, InputEvent, TextInput},
         setup::{SetupPage, SetupState},
         titlebar, ui, welcome,
     },
-    mail::{BodyState, Mail},
+    desktop::{
+        self,
+        tray::{Tray, TrayCommand},
+    },
+    mail::{BodyState, Mail, MailEvent},
     theme,
 };
 
@@ -24,7 +30,7 @@ actions!(
     [
         SelectNext, SelectPrev, ToggleStar, ToggleRead, Archive, Trash, ReportSpam, Reply,
         ReplyAll, Forward, Compose, FocusSearch, Cancel, ToggleTheme, Refresh, AddAccount,
-        NextAccount, OpenInGmail, GotoInbox, Quit,
+        NextAccount, OpenInGmail, GotoInbox, OpenSettings, Quit,
     ]
 );
 
@@ -48,6 +54,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(sec!("f"), FocusSearch, Some("Mail")),
         KeyBinding::new(sec!("r"), Refresh, Some("Mail")),
         KeyBinding::new(sec!("q"), Quit, None),
+        KeyBinding::new(sec!(","), OpenSettings, Some("Mail")),
         KeyBinding::new("escape", Cancel, Some("Mail")),
         KeyBinding::new("down", SelectNext, Some("Mail")),
         KeyBinding::new("up", SelectPrev, Some("Mail")),
@@ -125,8 +132,11 @@ pub struct Workspace {
     /// Account count at the last frame: a new account closes the setup screen.
     accounts_seen: usize,
     pub list_scroll: ScrollHandle,
+    pub settings_open: bool,
+    tray: Option<Tray>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
+    _tray_poll: Option<Task<()>>,
 }
 
 impl Focusable for Workspace {
@@ -146,10 +156,19 @@ impl Workspace {
         let (setup_email, setup_password) = (setup.email.clone(), setup.password.clone());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
+        desktop::notify::register();
+        let tray = Tray::new();
         let subs = vec![
-            cx.observe(&mail, |this, _, cx| {
+            cx.observe(&mail, |this, mail, cx| {
                 this.scroll_selection_into_view(cx);
+                let unread = mail.read(cx).total_unread();
+                if let Some(tray) = this.tray.as_mut() {
+                    tray.set_unread(unread);
+                }
                 cx.notify();
+            }),
+            cx.subscribe_in(&mail, window, |this, _, ev: &MailEvent, window, cx| match ev {
+                MailEvent::NewMail { account, items } => this.on_new_mail(account, items, window, cx),
             }),
             cx.subscribe_in(&search, window, |this, search, ev: &InputEvent, window, cx| {
                 let text = search.read(cx).text().to_string();
@@ -194,6 +213,9 @@ impl Workspace {
             search,
             setup,
             accounts_seen,
+            settings_open: false,
+            tray,
+            _tray_poll: None,
             composer: None,
             account_menu: false,
             welcome_step: 0,
@@ -201,6 +223,14 @@ impl Workspace {
             focus_handle,
             _subscriptions: subs,
         };
+        #[cfg(feature = "demo")]
+        if std::env::var("FREYR_SETTINGS").is_ok() {
+            this.settings_open = true;
+        }
+        #[cfg(feature = "demo")]
+        if std::env::var("FREYR_TEST_NOTIFY").is_ok() {
+            this.test_notification(cx);
+        }
         // Screenshot fixture: FREYR_SETUP=pick|google|microsoft|<preset id> opens setup.
         #[cfg(feature = "demo")]
         if let Ok(page) = std::env::var("FREYR_SETUP") {
@@ -217,7 +247,136 @@ impl Workspace {
                 }
             }
         }
+        this.install_desktop_hooks(window, cx);
         this
+    }
+
+    // ---------------------------------------------------- desktop integration
+
+    pub fn has_tray(&self) -> bool {
+        self.tray.is_some()
+    }
+
+    fn install_desktop_hooks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Close button: hide to the tray when enabled, otherwise quit as usual.
+        let weak = cx.entity().downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            let hide = weak
+                .upgrade()
+                .is_some_and(|ws| ws.read(cx).has_tray() && ws.read(cx).mail.read(cx).settings().close_to_tray);
+            if hide {
+                desktop::window::hide(window, cx);
+            }
+            !hide
+        });
+        if self.tray.is_none() {
+            return;
+        }
+        // Tray clicks and menu choices arrive on a channel; poll it gently.
+        self._tray_poll = Some(cx.spawn_in(window, async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_millis(150)).await;
+            let commands = Tray::poll();
+            if commands.is_empty() {
+                continue;
+            }
+            let alive = this.update_in(cx, |this, window, cx| {
+                for command in commands {
+                    this.on_tray(command, window, cx);
+                }
+            });
+            if alive.is_err() {
+                break;
+            }
+        }));
+        // Started by the login item: stay in the tray.
+        if desktop::started_in_background() {
+            cx.defer_in(window, |_, window, cx| desktop::window::hide(window, cx));
+        }
+    }
+
+    fn on_tray(&mut self, command: TrayCommand, window: &mut Window, cx: &mut Context<Self>) {
+        match command {
+            TrayCommand::Toggle => {
+                if desktop::window::is_visible(window) && window.is_window_active() {
+                    desktop::window::hide(window, cx);
+                } else {
+                    desktop::window::show(window, cx);
+                }
+            }
+            TrayCommand::Open => desktop::window::show(window, cx),
+            TrayCommand::Compose => {
+                desktop::window::show(window, cx);
+                self.on_compose(&Compose, window, cx);
+            }
+            TrayCommand::Refresh => self.mail.update(cx, |m, cx| m.refresh(cx)),
+            TrayCommand::Settings => {
+                desktop::window::show(window, cx);
+                self.settings_open = true;
+                cx.notify();
+            }
+            TrayCommand::Quit => cx.quit(),
+        }
+    }
+
+    fn on_new_mail(
+        &mut self,
+        account: &str,
+        items: &[desktop::notify::NewMail],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let s = self.mail.read(cx).settings();
+        let (notify, preview, sound, choice) = (s.notifications, s.notification_preview, s.sound, s.sound_choice);
+        let focused = desktop::window::is_visible(window) && window.is_window_active();
+        if notify && !focused {
+            desktop::notify::new_mail(account, items, preview);
+        }
+        if sound {
+            desktop::sound::play(choice);
+        }
+    }
+
+    // --------------------------------------------------------------- settings
+
+    pub fn on_open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
+        self.account_menu = false;
+        self.settings_open = !self.settings_open;
+        cx.notify();
+    }
+
+    pub fn close_settings(&mut self, cx: &mut Context<Self>) {
+        self.settings_open = false;
+        cx.notify();
+    }
+
+    /// Changes a setting, saves it and applies side effects (login item).
+    pub fn set_setting(&mut self, f: impl FnOnce(&mut mail_store::Settings), cx: &mut Context<Self>) {
+        let before = self.mail.read(cx).settings().open_at_login;
+        self.mail.update(cx, |m, cx| m.update_settings(f, cx));
+        let after = self.mail.read(cx).settings().open_at_login;
+        if before != after {
+            if let Err(e) = desktop::autostart::set(after) {
+                self.mail.update(cx, |m, cx| {
+                    m.update_settings(|s| s.open_at_login = before, cx);
+                    m.set_status(crate::mail::StatusKind::Error, format!("Open at login: {e}"));
+                });
+            }
+        }
+        cx.notify();
+    }
+
+    /// Settings → Test: a sample notification and the chosen sound.
+    pub fn test_notification(&mut self, cx: &mut Context<Self>) {
+        let s = self.mail.read(cx).settings();
+        let (preview, sound, choice) = (s.notification_preview, s.sound, s.sound_choice);
+        let sample = [desktop::notify::NewMail {
+            from: "Freyr".into(),
+            subject: "Notifications are working".into(),
+        }];
+        desktop::notify::new_mail("Test", &sample, preview);
+        if sound {
+            desktop::sound::play(choice);
+        }
     }
 
     fn scroll_selection_into_view(&self, cx: &App) {
@@ -330,6 +489,9 @@ impl Workspace {
     }
 
     fn on_cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings_open {
+            return self.close_settings(cx);
+        }
         self.account_menu = false;
         let had_text = !self.search.read(cx).text().is_empty();
         if had_text {
@@ -540,6 +702,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_next_account))
             .on_action(cx.listener(Self::on_open_in_gmail))
             .on_action(cx.listener(Self::on_goto_inbox))
+            .on_action(cx.listener(Self::on_open_settings))
             .relative()
             .size_full()
             .flex()
@@ -549,7 +712,10 @@ impl Render for Workspace {
             .text_color(rgb(theme::text()));
 
         if !ready {
-            return root.child(welcome::render(self, mail, window, cx)).into_any_element();
+            return root
+                .child(welcome::render(self, mail, window, cx))
+                .when(self.settings_open, |d| d.child(settings::render(self, mail, cx)))
+                .into_any_element();
         }
 
         root.child(sidebar::render(self, mail, cx))
@@ -572,6 +738,7 @@ impl Render for Workspace {
                     .child(status_bar::render(mail, self.composer.is_some(), cx)),
             )
             .children(self.composer.clone())
+            .when(self.settings_open, |d| d.child(settings::render(self, mail, cx)))
             .into_any_element()
     }
 }
