@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, useInView } from "motion/react";
-import { ArrowUpRight, Star } from "lucide-react";
+import { ArrowUpRight, Download, Star } from "lucide-react";
 import { REPO_URL } from "../config";
 import { useGitHubStars } from "../lib/useGitHubStars";
 import { useTheme, type Theme } from "../lib/theme";
 import { useReducedMotion } from "../lib/useReducedMotion";
+import { useDownloads } from "../lib/useDownloads";
+import { useActiveUsers } from "../lib/useActiveUsers";
 
 /** Delta colours for the particles. */
 const PALETTE: Record<Theme, { star: string; accent: string; dust: string }> = {
@@ -15,13 +17,34 @@ const PALETTE: Record<Theme, { star: string; accent: string; dust: string }> = {
 const compact = (n: number) =>
   n < 1000 ? Math.round(n).toString() : `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K`;
 
+/** A tiny bar chart of the last 24 hourly counts. */
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const max = Math.max(1, ...values);
+  return (
+    <div className="mt-2 flex h-5 items-end gap-[2px]" aria-hidden="true">
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className="flex-1 rounded-[1.5px] bg-accent/70"
+          style={{ height: `${Math.max(10, (v / max) * 100)}%`, opacity: 0.35 + (0.65 * (i + 1)) / values.length }}
+        />
+      ))}
+    </div>
+  );
+}
+
+const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("en-US"));
+
 /**
- * GitHub stars card, after the one in the reactbits.dev feature grid: a small
- * night sky with twinkling, drifting particles, a horizon glow and a count-up
- * of the repository's stars. Falls back to "Star on GitHub" without a number.
+ * Community panel: GitHub stars (a small night sky with twinkling particles and
+ * a count-up, after the reactbits.dev feature card), plus people using Freyr in
+ * the last hour and total downloads. All three are GitHub's public counters.
  */
 export function StarsCard() {
   const stars = useGitHubStars();
+  const downloads = useDownloads();
+  const active = useActiveUsers();
   const theme = useTheme();
   const reduced = useReducedMotion();
   const skyRef = useRef<HTMLDivElement>(null);
@@ -40,7 +63,7 @@ export function StarsCard() {
 
   return (
     <article className="group relative isolate flex flex-col overflow-hidden rounded-[22px] border border-line bg-panel">
-      <div ref={skyRef} className="stars-sky relative grid h-[220px] place-items-center overflow-hidden" aria-hidden="true">
+      <div ref={skyRef} className="stars-sky relative grid h-[190px] place-items-center overflow-hidden" aria-hidden="true">
         <Particles theme={theme} reduced={reduced} />
         <div className="relative z-[2] flex flex-col items-center gap-2.5 pb-8">
           <span className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -57,7 +80,31 @@ export function StarsCard() {
         </div>
         <div className="stars-horizon" />
       </div>
-      <div className="px-6 pb-6">
+      <dl className="relative z-[2] grid grid-cols-2 border-y border-line">
+        <div className="px-6 py-4">
+          <dt className="flex items-center gap-2 text-[12px] text-muted">
+            <span className="relative flex size-2" aria-hidden="true">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-success" />
+            </span>
+            Using Freyr now
+          </dt>
+          <dd className="mt-1 text-[26px] font-medium leading-tight tracking-[-0.04em] tabular-nums text-fg">
+            {fmt(active?.lastHour)}
+          </dd>
+          <Sparkline values={active?.hourly ?? []} />
+        </div>
+        <div className="border-l border-line px-6 py-4">
+          <dt className="flex items-center gap-2 text-[12px] text-muted">
+            <Download size={13} strokeWidth={1.8} aria-hidden="true" />
+            Downloads
+          </dt>
+          <dd className="mt-1 text-[26px] font-medium leading-tight tracking-[-0.04em] tabular-nums text-fg">
+            {fmt(downloads)}
+          </dd>
+        </div>
+      </dl>
+      <div className="px-6 pb-5 pt-2">
         <h3 className="text-[16px] font-medium tracking-[-0.02em]">
           <a
             href={REPO_URL}
@@ -73,7 +120,9 @@ export function StarsCard() {
             />
           </a>
         </h3>
-        <p className="text-[14px] leading-relaxed text-muted">Read the source, report a bug or contribute on GitHub.</p>
+        <p className="text-[13px] leading-relaxed text-muted">
+          Live from GitHub's public counters: people in the last hour (one anonymous ping per app, hourly) and release downloads.
+        </p>
       </div>
     </article>
   );

@@ -8,6 +8,13 @@ styled after Delta (IBM Plex Sans, Delta's light/dark palettes, Lucide icons).
 It updates itself with signed releases, has a marketplace of free extensions, and does
 **no tracking**.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/src/assets/app-light.webp">
+  <img alt="Freyr showing a message with a link, an attached photo and a right-to-left paragraph (sample data)" src="site/src/assets/app-dark.webp" width="100%">
+</picture>
+
+<sub>Screenshot of the current version with sample data. The website uses the same images; regenerate both with <code>powershell -File scripts/screenshots.ps1</code>.</sub>
+
 ## Install
 
 Download the archive for your platform from
@@ -65,6 +72,10 @@ Setup can be skipped on first launch and done later from the account menu.
 - Metadata fetched in parallel; message bodies downloaded only when opened, with a small cache
 - Star, read/unread, archive, move to inbox, report spam, trash/restore, all applied
   immediately and rolled back if the server refuses
+- Reading pane with selectable text (drag, double/triple-click, Shift+click, `Ctrl+C`,
+  `Ctrl+A`), clickable links, attached and inline images, remote images blocked until you
+  click *Show images*, and right-aligned Hebrew/Arabic paragraphs
+- Resizable sidebar and message list: drag their edges, double-click to reset
 - Compose, reply, reply all, forward; drafts are saved to the server when you close the editor
 - System tray (Windows, macOS) with an unread badge: close to tray, click to show or hide,
   menu for compose, check mail, settings and quit; optional start at login
@@ -121,9 +132,10 @@ To write one, see [`extensions/README.md`](extensions/README.md).
 - **TLS everywhere:** rustls with the OS and Mozilla roots, host names always verified.
   STARTTLS upgrades or fails, never falls back to plaintext. Self-signed certificates are
   accepted only for loopback IPs (Proton Bridge).
-- **No remote content:** bodies are shown as plain text (HTML converted), so tracking
-  pixels and remote images never load. Bidi overrides and zero-width characters are
-  stripped from everything displayed.
+- **Remote content blocked:** bodies are shown as text (HTML converted), so tracking
+  pixels and remote images never load on their own. *Show images* fetches a message's
+  remote images over HTTPS only, with a generic user agent and a size limit. Bidi overrides and
+  zero-width characters are stripped from everything displayed.
 - **Hardened I/O:** bounded timeouts and response sizes, retries with backoff that honour
   `Retry-After`, ids validated before use, IMAP arguments quoted with CR/LF/NUL rejected,
   headers encoded by `mail-builder` so they cannot be injected.
@@ -186,7 +198,9 @@ On Windows you need the MSVC build tools.
 ## Releasing
 
 1. Bump `version` in the root `Cargo.toml` and add a section to `CHANGELOG.md`.
-2. Push a tag `vX.Y.Z` matching that version.
+2. If the UI changed, run `powershell -File scripts/screenshots.ps1` (Windows) to refresh the
+   README and website screenshots from the sample-data build.
+3. Push a tag `vX.Y.Z` matching that version.
 
 The [release workflow](.github/workflows/release.yml) builds Windows, macOS (Apple silicon
 and Intel) and Linux, signs each bare binary with the `UPDATE_SIGNING_KEY` Actions secret

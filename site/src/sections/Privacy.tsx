@@ -1,33 +1,12 @@
 import { BadgeCheck, EyeOff, FileCode2, KeyRound, Mail, RadioTower, ScanEye, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Section } from "../components/Section";
 import { GitHubMark } from "../components/GitHubMark";
-import { useDownloads } from "../lib/useDownloads";
-import { useActiveUsers } from "../lib/useActiveUsers";
-
-/** A tiny bar chart of the last 24 hourly counts. */
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const max = Math.max(1, ...values);
-  return (
-    <div className="mt-4 flex h-8 items-end gap-[2px]" aria-hidden="true">
-      {values.map((v, i) => (
-        <span
-          key={i}
-          className="flex-1 rounded-[2px] bg-accent/70"
-          style={{ height: `${Math.max(6, (v / max) * 100)}%`, opacity: 0.35 + (0.65 * (i + 1)) / values.length }}
-        />
-      ))}
-    </div>
-  );
-}
 
 /** The headline promise: no tracking, one anonymous counter, and every place Freyr talks to. */
 function NoTracking() {
-  const downloads = useDownloads();
-  const active = useActiveUsers();
   return (
     <div className="mb-14 overflow-hidden rounded-2xl border border-accent/40 bg-bg shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent),0_30px_80px_-40px_color-mix(in_oklab,var(--accent)_45%,transparent)]">
-      <div className="grid lg:grid-cols-[1.4fr_1fr]">
+      <div>
         <div className="p-6 sm:p-8">
           <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-[12px] font-semibold text-accent">
             <RadioTower size={14} aria-hidden="true" />
@@ -59,33 +38,7 @@ function NoTracking() {
           </ul>
           <p className="mt-5 max-w-xl text-[13px] leading-relaxed text-placeholder">
             The ping is Freyr's only telemetry. It downloads a 1-byte file from GitHub and sends no identifiers, settings
-            or mail data. Turn it off in Settings → Privacy. Development builds never send it.
-          </p>
-        </div>
-        <div className="flex flex-col justify-center border-t border-line bg-panel/60 p-6 sm:p-8 lg:border-l lg:border-t-0">
-          <p className="inline-flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.08em] text-placeholder">
-            <span className="relative flex size-2" aria-hidden="true">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-success" />
-            </span>
-            Using Freyr now
-          </p>
-          <p className="mt-3 text-[40px] font-semibold leading-none tracking-tight tabular-nums text-fg">
-            {active?.lastHour == null ? "—" : active.lastHour.toLocaleString("en-US")}
-          </p>
-          <p className="mt-1 text-[13px] text-muted">
-            people in the last hour
-            {active?.peak24h != null ? ` · peak today ${active.peak24h.toLocaleString("en-US")}` : ""}
-          </p>
-          <Sparkline values={active?.hourly ?? []} />
-          <p className="mt-5 border-t border-line pt-4 text-[13px] text-muted">
-            <span className="font-semibold tabular-nums text-fg">
-              {downloads === null ? "—" : downloads.toLocaleString("en-US")}
-            </span>{" "}
-            downloads in total
-          </p>
-          <p className="mt-2 text-[12px] leading-relaxed text-placeholder">
-            Both numbers come from GitHub's public counters, updated hourly. Anyone can check them.
+            or mail data. Turn it off in Settings → Privacy. Development builds never send it. The live count is at the top of this page.
           </p>
         </div>
       </div>
@@ -108,8 +61,8 @@ const POINTS: Point[] = [
   },
   {
     icon: EyeOff,
-    title: "Plain text, no trackers",
-    body: "Messages render as plain text. Remote images, tracking pixels and other third-party content are never loaded.",
+    title: "Remote content blocked",
+    body: "Messages render as text, with links and attached images. Remote images and tracking pixels stay blocked unless you click Show images for that message.",
   },
   {
     icon: BadgeCheck,
