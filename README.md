@@ -61,16 +61,24 @@ last hour", next to total downloads.
 | Provider | Sign-in | Sync |
 |---|---|---|
 | Gmail | Google sign-in **or** an app password | Gmail API + History API / IMAP |
-| Outlook.com, Hotmail, Microsoft 365 | Microsoft sign-in (your own Entra app registration) | Microsoft Graph delta queries |
+| Outlook.com, Hotmail, Microsoft 365 | Microsoft sign-in | Microsoft Graph delta queries |
 | iCloud, Yahoo, AOL, Fastmail, Zoho, GMX, mail.com, Yandex | App password | IMAP + SMTP, presets built in |
 | Proton Mail | Proton Mail Bridge | IMAP + SMTP on localhost |
-| Any other server | Password | IMAP + SMTP, manual server settings |
+| Any other server | Password | IMAP + SMTP, servers found automatically (or entered by hand) |
 
-Setup can be skipped on first launch and done later from the account menu.
+Official releases have Freyr's Google and Microsoft clients built in, so both sign-ins are
+one click in the browser. For any other address you type only the address and password:
+Freyr looks up the servers, and custom domains hosted on Google Workspace or Microsoft 365
+go to the matching sign-in. Setup can be skipped on first launch and done later from the
+account menu.
 
 ## Features
 
 - Multiple accounts from any mix of providers, switchable from the sidebar (`Ctrl+Tab`)
+- **Automatic setup:** Google and Microsoft sign in through the browser with nothing to
+  configure; any other address needs only the address and password, and the IMAP/SMTP
+  servers are found through the domain's autoconfig, Thunderbird's provider database and
+  DNS SRV records ([io-pim-discovery](https://github.com/pimalaya/io-pim-discovery))
 - Inbox, Starred, Sent, Drafts, All Mail, Spam, Trash and your labels or folders
 - Server-side search (press Enter) plus instant local filtering
 - Incremental sync every 60 s through each provider's native mechanism (Gmail History,
@@ -157,6 +165,14 @@ To write one, see [`extensions/README.md`](extensions/README.md).
 
 Everything below is also walked through, with links, inside the app.
 
+### Any other address
+
+Choose **Other mail server**, enter your address and password, and press **Connect**.
+Freyr looks up the servers in this order: its built-in presets, your domain's own
+autoconfig file, Thunderbird's provider database (ISPDB), PACC and DNS SRV records. Only
+encrypted servers are used, and a server named only by plain DNS must sit inside your own
+domain. If nothing is found within 8 seconds, the server fields open so you can type them.
+
 ### App-password providers (quickest)
 
 Turn on two-step verification for your account, create an app password (the app links to
@@ -186,6 +202,9 @@ client on a consent screen that is **In production**, with the Gmail API enabled
 `gmail.modify` scope.
 
 ### Outlook / Microsoft 365
+
+Official releases have Freyr's Microsoft app built in: choose **Outlook**, sign in, and
+allow access. Builds from source need their own app registration:
 
 1. In the [Entra admin center](https://entra.microsoft.com/), go to App registrations →
    New registration. Account types: **any organizational directory and personal Microsoft accounts**.

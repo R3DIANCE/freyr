@@ -20,8 +20,9 @@ const FEATURES: Feature[] = [
   },
   {
     icon: Users,
-    title: "Every mainstream provider",
-    body: "Gmail, Outlook and Microsoft 365, iCloud, Yahoo, AOL, Fastmail, Zoho, GMX, Proton Bridge or any IMAP server. Add as many accounts as you like.",
+    title: "Every provider, no setup",
+    body: "Gmail, Outlook, Microsoft 365, iCloud, Yahoo, Fastmail, Proton Bridge or any IMAP server. Gmail and Outlook sign in through your browser; for anything else, type your address and password and Freyr finds the servers.",
+    tag: "New",
   },
   {
     icon: RefreshCw,
@@ -44,7 +45,6 @@ const FEATURES: Feature[] = [
     icon: Blocks,
     title: "Free extensions",
     body: "A built-in marketplace of free add-ons, starting with Privacy Blur. Install with one click; the catalog updates live.",
-    tag: "New",
   },
   {
     icon: Keyboard,
