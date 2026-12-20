@@ -5,8 +5,8 @@
 
 A native, multi-account mail client built with [GPUI](https://crates.io/crates/gpui),
 styled after Delta (IBM Plex Sans, Delta's light/dark palettes, Lucide icons).
-It updates itself with signed releases, has a marketplace of free extensions, and has
-**zero telemetry**.
+It updates itself with signed releases, has a marketplace of free extensions, and does
+**no tracking**.
 
 ## Install
 
@@ -18,21 +18,30 @@ keeps itself up to date. Launching it again while it runs brings the open window
 The binaries are not code-signed with an OS certificate yet, so Windows SmartScreen or
 macOS Gatekeeper may ask you to confirm the first launch (macOS: right-click → Open).
 
-## No telemetry
+## Telemetry
 
-Freyr has no analytics, no crash reporting, no tracking and no Freyr account. The app
-never reports back. It connects to exactly two places:
+Freyr has no analytics, no crash reporting, no tracking, no profiles and no Freyr account.
+It connects to exactly two places:
 
 | Where | Why |
 |---|---|
 | **Your mail providers** | Sign-in (Google, Microsoft), sync, send and search your own mail |
-| **GitHub** | Update checks, release notes, the extension catalog and signed update downloads (`api.github.com`, `raw.githubusercontent.com`, GitHub release downloads) |
+| **GitHub** | Update checks, release notes, the extension catalog, signed update downloads, and the anonymous user count below |
 
-The only usage number the project has is GitHub's public download counter for the release
-archives, shown on the [website](https://r3diance.github.io/freyr/#privacy). Turning off
-*Install updates automatically* in Settings stops the background download; the update check
-(one anonymous request to the GitHub API every 6 hours) is the only contact with GitHub
-until you open *What's new* or *Extensions*.
+**The only telemetry is an anonymous user count.** At most once per clock hour, a running
+copy downloads a 1-byte file (`heartbeat`) from the hidden `stats` pre-release. It sends
+no identifiers, settings or mail data; GitHub just counts the download, and GitHub sees
+your IP address, as it does for the update check. An hourly workflow
+([`stats.yml`](.github/workflows/stats.yml)) turns the public counter into
+`stats.json` on the [`stats`](https://github.com/R3DIANCE/freyr/tree/stats) branch, which
+the [website](https://r3diance.github.io/freyr/#privacy) shows as "people using Freyr in the
+last hour", next to total downloads.
+
+- Turn it off in **Settings → Privacy → Count me in the public user count**.
+- It's only compiled into release builds: `cargo run`, debug, demo and test builds never
+  send it, so working on Freyr doesn't inflate the count. Your own release builds count
+  like any other copy.
+- Code: [`crates/app/src/stats.rs`](crates/app/src/stats.rs).
 
 ## Providers
 

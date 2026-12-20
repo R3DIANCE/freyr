@@ -241,6 +241,13 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                     |this, _: &ClickEvent, _, cx| this.test_notification(cx),
                 ))),
         )
+        // ---------------------------------------------------------- privacy
+        .child(section("Privacy"))
+        .child(row(
+            "Count me in the public user count",
+            "One anonymous request to GitHub per hour, with no identifiers or data. Freyr's only telemetry.",
+            switch("set-usage-ping", s.usage_ping, true, |s, v| s.usage_ping = v, cx),
+        ))
         // ------------------------------------------------------- extensions
         .child(section("Extensions"))
         .child(row(
@@ -282,7 +289,7 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                             div()
                                 .text_size(px(12.))
                                 .text_color(rgb(theme::muted()))
-                                .child("No telemetry: Freyr talks only to your mail providers and GitHub (updates, release notes, extensions)."),
+                                .child("Freyr talks only to your mail providers and GitHub (updates, release notes, extensions, and the optional anonymous user count)."),
                         ),
                 )
                 .child(button("about-site", "Website", false).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {

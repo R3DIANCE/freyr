@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "freyr"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "anyhow",
  "dirs",
@@ -3420,7 +3420,7 @@ dependencies = [
 
 [[package]]
 name = "mail-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -3428,7 +3428,7 @@ dependencies = [
 
 [[package]]
 name = "mail-gmail"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3447,7 +3447,7 @@ dependencies = [
 
 [[package]]
 name = "mail-imap"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "imap",
@@ -3463,7 +3463,7 @@ dependencies = [
 
 [[package]]
 name = "mail-microsoft"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3479,7 +3479,7 @@ dependencies = [
 
 [[package]]
 name = "mail-mime"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "mail-builder",
@@ -3498,7 +3498,7 @@ dependencies = [
 
 [[package]]
 name = "mail-store"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "dirs",
  "keyring",

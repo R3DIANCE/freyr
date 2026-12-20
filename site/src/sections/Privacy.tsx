@@ -2,23 +2,42 @@ import { BadgeCheck, EyeOff, FileCode2, KeyRound, Mail, RadioTower, ScanEye, Shi
 import { Section } from "../components/Section";
 import { GitHubMark } from "../components/GitHubMark";
 import { useDownloads } from "../lib/useDownloads";
+import { useActiveUsers } from "../lib/useActiveUsers";
 
-/** The headline promise: no telemetry, and the complete list of places Freyr talks to. */
-function NoTelemetry() {
+/** A tiny bar chart of the last 24 hourly counts. */
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const max = Math.max(1, ...values);
+  return (
+    <div className="mt-4 flex h-8 items-end gap-[2px]" aria-hidden="true">
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className="flex-1 rounded-[2px] bg-accent/70"
+          style={{ height: `${Math.max(6, (v / max) * 100)}%`, opacity: 0.35 + (0.65 * (i + 1)) / values.length }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The headline promise: no tracking, one anonymous counter, and every place Freyr talks to. */
+function NoTracking() {
   const downloads = useDownloads();
+  const active = useActiveUsers();
   return (
     <div className="mb-14 overflow-hidden rounded-2xl border border-accent/40 bg-bg shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent),0_30px_80px_-40px_color-mix(in_oklab,var(--accent)_45%,transparent)]">
       <div className="grid lg:grid-cols-[1.4fr_1fr]">
         <div className="p-6 sm:p-8">
           <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-[12px] font-semibold text-accent">
             <RadioTower size={14} aria-hidden="true" />
-            Zero telemetry
+            No tracking
           </p>
           <h3 className="mt-4 text-[22px] font-semibold leading-snug tracking-tight text-fg sm:text-[26px]">
-            No analytics. No crash reports. No tracking. No Freyr account.
+            No analytics. No crash reports. No profiles. No Freyr account.
           </h3>
           <p className="mt-3 max-w-xl text-[14.5px] leading-relaxed text-muted">
-            The app never reports back. It connects to exactly two places, and nothing else:
+            Freyr connects to exactly two places, and nothing else:
           </p>
           <ul className="mt-5 grid gap-3 sm:grid-cols-2">
             <li className="rounded-xl border border-line bg-panel p-4">
@@ -34,20 +53,39 @@ function NoTelemetry() {
                 GitHub
               </span>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                To check for updates, read release notes and the extension catalog, and download signed updates.
+                For updates, release notes and the extension catalog, plus one anonymous ping an hour for the user count.
               </p>
             </li>
           </ul>
+          <p className="mt-5 max-w-xl text-[13px] leading-relaxed text-placeholder">
+            The ping is Freyr's only telemetry. It downloads a 1-byte file from GitHub and sends no identifiers, settings
+            or mail data. Turn it off in Settings → Privacy. Development builds never send it.
+          </p>
         </div>
         <div className="flex flex-col justify-center border-t border-line bg-panel/60 p-6 sm:p-8 lg:border-l lg:border-t-0">
-          <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-placeholder">How we count users</p>
-          <p className="mt-3 text-[40px] font-semibold leading-none tracking-tight tabular-nums text-fg">
-            {downloads === null ? "—" : downloads.toLocaleString("en-US")}
+          <p className="inline-flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.08em] text-placeholder">
+            <span className="relative flex size-2" aria-hidden="true">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-success" />
+            </span>
+            Using Freyr now
           </p>
-          <p className="mt-1 text-[13px] text-muted">downloads</p>
-          <p className="mt-4 text-[13px] leading-relaxed text-muted">
-            That's the only number we have: GitHub's public download counter for the release archives. Updates
-            aren't counted and nothing is sent from the app.
+          <p className="mt-3 text-[40px] font-semibold leading-none tracking-tight tabular-nums text-fg">
+            {active?.lastHour == null ? "—" : active.lastHour.toLocaleString("en-US")}
+          </p>
+          <p className="mt-1 text-[13px] text-muted">
+            people in the last hour
+            {active?.peak24h != null ? ` · peak today ${active.peak24h.toLocaleString("en-US")}` : ""}
+          </p>
+          <Sparkline values={active?.hourly ?? []} />
+          <p className="mt-5 border-t border-line pt-4 text-[13px] text-muted">
+            <span className="font-semibold tabular-nums text-fg">
+              {downloads === null ? "—" : downloads.toLocaleString("en-US")}
+            </span>{" "}
+            downloads in total
+          </p>
+          <p className="mt-2 text-[12px] leading-relaxed text-placeholder">
+            Both numbers come from GitHub's public counters, updated hourly. Anyone can check them.
           </p>
         </div>
       </div>
@@ -109,10 +147,10 @@ export function Privacy() {
       id="privacy"
       eyebrow="Security & privacy"
       title="Private by default."
-      lead="No telemetry, ever. Freyr talks straight to your mail provider, with no Freyr server in between. It keeps credentials where your operating system keeps its secrets, never loads remote content on a sender's behalf, and only installs updates signed by the project."
+      lead="No tracking. Freyr talks straight to your mail provider, with no Freyr server in between. It keeps credentials where your operating system keeps its secrets, never loads remote content on a sender's behalf, and only installs updates signed by the project."
       className="bg-panel/40"
     >
-      <NoTelemetry />
+      <NoTracking />
       <div className="grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
         <ul className="grid gap-x-10 gap-y-9 sm:grid-cols-2">
           {POINTS.map(({ icon: Icon, title, body }) => (

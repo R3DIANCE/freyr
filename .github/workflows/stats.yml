@@ -1,0 +1,89 @@
+# Publishes the "people using Freyr in the last hour" number for the website.
+#
+# Running copies download a 1-byte asset from the hidden `stats` pre-release at
+# most once per clock hour (see crates/app/src/stats.rs; it can be turned off
+# in Settings). This job reads that asset's public download counter, keeps a
+# 30-day series of cumulative totals, and force-pushes stats.json to the
+# `stats` branch as a single commit, so the branch never grows.
+name: Usage stats
+
+on:
+  schedule:
+    # Off the top of the hour, which GitHub documents as its busiest time.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: usage-stats
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the counter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/stats" \
+            --jq '[.assets[] | select(.name == "heartbeat") | .download_count][0] // empty' > total.txt
+          [ -s total.txt ] || { echo "stats release or heartbeat asset missing"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/contents/stats.json?ref=stats" --jq .content 2>/dev/null \
+            | base64 -d > prev.json 2>/dev/null || echo '{}' > prev.json
+          echo "total: $(cat total.txt)"
+
+      - name: Update stats.json
+        run: |
+          cat > update.mjs <<'EOF'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const HOUR = 3600e3, KEEP = 30 * 24 * HOUR;
+          const total = Number(readFileSync("total.txt", "utf8").trim());
+          let prev = {};
+          try { prev = JSON.parse(readFileSync("prev.json", "utf8") || "{}"); } catch {}
+          const now = Date.now();
+          const series = (Array.isArray(prev.series) ? prev.series : [])
+            .filter((p) => Number.isFinite(p.total) && now - Date.parse(p.t) < KEEP);
+          series.push({ t: new Date(now).toISOString(), total });
+
+          // Pings between consecutive snapshots, spread evenly over the hours
+          // between them, so a skipped run doesn't lose or double data.
+          const hourly = [];
+          for (let i = 1; i < series.length; i++) {
+            const a = series[i - 1], b = series[i];
+            const hours = Math.max(1, Math.round((Date.parse(b.t) - Date.parse(a.t)) / HOUR));
+            const per = Math.max(0, b.total - a.total) / hours;
+            for (let h = hours - 1; h >= 0; h--) {
+              hourly.push({ t: new Date(Date.parse(b.t) - h * HOUR).toISOString(), active: Math.round(per) });
+            }
+          }
+          const last24 = hourly.slice(-24).map((h) => h.active);
+          const out = {
+            updated: new Date(now).toISOString(),
+            active_last_hour: hourly.length ? hourly.at(-1).active : null,
+            peak_24h: last24.length ? Math.max(...last24) : null,
+            average_24h: last24.length ? Math.round(last24.reduce((s, v) => s + v, 0) / last24.length) : null,
+            hourly: hourly.slice(-24 * 7),
+            series,
+          };
+          writeFileSync("stats.json", JSON.stringify(out));
+          console.log(JSON.stringify({ ...out, hourly: undefined, series: series.length }));
+          EOF
+          node update.mjs
+
+      - name: Publish to the stats branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir out && cp stats.json out/ && cd out
+          printf '# Usage stats\n\nWritten hourly by .github/workflows/stats.yml. See the README section "Telemetry".\n' > README.md
+          git init -q -b stats
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Usage stats $(date -u +%FT%TZ)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" stats

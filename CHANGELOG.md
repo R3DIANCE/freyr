@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2] - 2026-12-20
+
+- **App icon**: the Freyr logo is now embedded in the Windows app, so it shows in the taskbar, the window and Explorer. The tray icon uses the same design.
+- **Anonymous user count**: at most once an hour Freyr downloads a 1-byte file from GitHub so the website can show how many people use it. It sends no identifiers or data, it's Freyr's only telemetry, and you can turn it off in Settings → Privacy.
+- About in Settings lists every place Freyr connects to.
+
 ## [0.3.1] - 2026-12-20
 
 ### Extensions marketplace

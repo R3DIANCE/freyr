@@ -75,6 +75,9 @@ pub struct Settings {
     pub auto_update: bool,
     /// Installed extensions and their options.
     pub extensions: Extensions,
+    /// Count this copy in the public "people using Freyr" number: one
+    /// anonymous request per hour, nothing else (the app's only telemetry).
+    pub usage_ping: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -113,6 +116,7 @@ impl Default for Settings {
             sound_choice: NotificationSound::default(),
             auto_update: true,
             extensions: Extensions::default(),
+            usage_ping: true,
         }
     }
 }

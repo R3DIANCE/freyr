@@ -46,7 +46,7 @@ export function Hero() {
               <span className="ml-2 size-1.5 rounded-full bg-warning" aria-hidden="true" />
             )}
             <ShinyText
-              text="Open source · zero telemetry · Apache-2.0"
+              text="Open source · no tracking · Apache-2.0"
               color={dark ? "#ADB1B7" : "#58585A"}
               shineColor={dark ? "#DEE0E2" : "#242529"}
               speed={3}
@@ -82,7 +82,7 @@ export function Hero() {
           <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[17px]">
             Freyr is an open-source desktop client for Gmail, Outlook, iCloud and any IMAP account, written in Rust with{" "}
             <span className="text-fg">GPUI</span>, the UI framework from the makers of the Zed editor.
-            Keyboard-first, plain-text and private by default, with <span className="text-fg">zero telemetry</span>,
+            Keyboard-first, plain-text and private by default, with <span className="text-fg">no tracking</span>,
             signed in-app updates and free extensions.
           </p>
 

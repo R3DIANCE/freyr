@@ -11,6 +11,7 @@ mod icons;
 mod instance;
 mod mail;
 mod providers;
+mod stats;
 mod theme;
 mod update;
 mod updater;

@@ -66,16 +66,11 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
     let has_labels = account.is_some_and(|a| !a.labels.is_empty());
     let signing_in = matches!(mail.sign_in, SignIn::Waiting(_));
 
+    // Plain rows in the sidebar itself, styled like the mailbox list.
     let account_menu = ws.account_menu.then(|| {
         div()
-            .mx(px(6.))
-            .mb(px(4.))
-            .py(px(4.))
+            .pb(px(6.))
             .flex_none()
-            .rounded_md()
-            .bg(rgb(theme::elevated()))
-            .border_1()
-            .border_color(rgb(theme::border()))
             .children(mail.accounts.iter().enumerate().map(|(ix, acc)| {
                 let active = ix == mail.active;
                 div()
@@ -83,12 +78,12 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                     .flex()
                     .items_center()
                     .gap_2()
-                    .px(px(8.))
-                    .h(px(30.))
+                    .px(px(10.))
+                    .h(px(28.))
                     .cursor_pointer()
                     .when(active, |d| d.bg(rgb(theme::selected())))
-                    .hover(|s| s.bg(rgb(theme::hover())))
-                    .child(avatar(acc.account.label(), 18.))
+                    .when(!active, |d| d.hover(|s| s.bg(rgb(theme::hover()))))
+                    .child(avatar(acc.account.label(), 16.))
                     .child(div().flex_1().min_w(px(0.)).truncate().child(acc.account.email.clone()))
                     .when(acc.needs_reauth, |d| d.child(icon(icons::REFRESH, 12., theme::danger())))
                     .when(acc.inbox_unread > 0, |d| d.child(count_badge(acc.inbox_unread, false)))
@@ -97,7 +92,7 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                         this.mail.update(cx, |m, cx| m.switch_account(ix, cx));
                     }))
             }))
-            .child(div().my(px(4.)).h(px(1.)).bg(rgb(theme::border())))
+            .child(div().h(px(4.)))
             .child(
                 sidebar_row("account-add", icons::MAIL, None, "Add account", false)
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {

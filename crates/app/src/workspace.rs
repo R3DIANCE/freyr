@@ -146,6 +146,7 @@ pub struct Workspace {
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
     _desktop_poll: Option<Task<()>>,
+    _usage_ping: Option<Task<()>>,
 }
 
 impl Focusable for Workspace {
@@ -240,6 +241,7 @@ impl Workspace {
             tray,
             show_requests,
             _desktop_poll: None,
+            _usage_ping: None,
             composer: None,
             account_menu: false,
             welcome_step: 0,
@@ -250,6 +252,10 @@ impl Workspace {
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_SETTINGS").is_ok() {
             this.settings_open = true;
+        }
+        #[cfg(feature = "demo")]
+        if std::env::var("FREYR_ACCOUNT_MENU").is_ok() {
+            this.account_menu = true;
         }
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_CHANGELOG").is_ok() {
@@ -319,6 +325,21 @@ impl Workspace {
                 break;
             }
         }));
+        // The anonymous hourly usage ping (release builds only, see stats.rs).
+        if crate::stats::ENABLED_IN_BUILD {
+            self._usage_ping = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(30)).await;
+                let dir = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr");
+                loop {
+                    let Ok(on) = this.update(cx, |this, cx| this.mail.read(cx).settings().usage_ping) else { break };
+                    if on && crate::stats::due(&dir) {
+                        let dir = dir.clone();
+                        cx.background_executor().spawn(async move { crate::stats::ping_if_due(dir) }).await;
+                    }
+                    cx.background_executor().timer(Duration::from_secs(5 * 60)).await;
+                }
+            }));
+        }
         // Started by the login item: stay in the tray.
         if desktop::started_in_background() {
             cx.defer_in(window, |_, window, cx| desktop::window::hide(window, cx));
