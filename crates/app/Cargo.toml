@@ -48,3 +48,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Registry",
     "Win32_Security",
 ] }
+
+# Embeds the app icon (resource #1, which GPUI uses for the window and taskbar).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
