@@ -3,6 +3,7 @@ import { Background } from "./components/Background";
 import { Nav } from "./sections/Nav";
 import { Hero } from "./sections/Hero";
 import { Features } from "./sections/Features";
+import { Extensions } from "./sections/Extensions";
 import { Privacy } from "./sections/Privacy";
 import { Shortcuts } from "./sections/Shortcuts";
 import { BuildFromSource } from "./sections/BuildFromSource";
@@ -34,6 +35,7 @@ export default function App() {
       <main id="main" className="relative isolate">
         <Hero />
         <Features />
+        <Extensions />
         <Privacy />
         <Shortcuts />
         <BuildFromSource />

@@ -5,6 +5,17 @@
 
 A native, multi-account mail client built with [GPUI](https://crates.io/crates/gpui),
 styled after Delta (IBM Plex Sans, Delta's light/dark palettes, Lucide icons).
+It updates itself with signed releases and has a marketplace of free extensions.
+
+## Install
+
+Download the archive for your platform from
+[Releases](https://github.com/R3DIANCE/freyr/releases/latest), unpack it and run `freyr`
+(`freyr.exe` on Windows). No installer and no admin rights are needed; from then on Freyr
+keeps itself up to date. Launching it again while it runs brings the open window forward.
+
+The binaries are not code-signed with an OS certificate yet, so Windows SmartScreen or
+macOS Gatekeeper may ask you to confirm the first launch (macOS: right-click → Open).
 
 ## Providers
 
@@ -42,7 +53,35 @@ Setup can be skipped on first launch and done later from the account menu.
     (1.25 s by default); covers itself again when Freyr loses focus
 - One instance at a time: launching Freyr again brings the running window to the front
 - Keyboard first: `j/k` move, `s` star, `u` read, `e` archive, `#` trash, `r` reply,
-  `a` reply all, `f` forward, `c` compose, `/` search, `t` theme, `o` open in the web client
+  `a` reply all, `f` forward, `c` compose, `/` search, `t` theme, `o` open in the web client;
+  `Ctrl+,` settings, `Ctrl+Shift+X` extensions (`Cmd` on macOS)
+
+## Updates
+
+Freyr checks GitHub Releases shortly after launch and every 6 hours. When a newer version
+exists it downloads the binary for your platform in the background, verifies its Ed25519
+signature against the public key compiled into the app, and swaps the executable in place.
+The running app keeps working; the new version takes over silently the next time Freyr is
+hidden in the tray, or immediately with **Restart now** (sidebar, Settings, or *What's new*).
+
+- **Settings → Updates:** turn automatic installs off, check now, install manually.
+- **What's new** (sparkles icon next to the version): release notes for every version,
+  read live from GitHub; a dot marks an available update.
+- Release notes come from [`CHANGELOG.md`](CHANGELOG.md).
+
+## Extensions
+
+The **Extensions** marketplace (blocks icon in the sidebar, or `Ctrl+Shift+X`) lists free
+add-ons. Extensions are native code that ships inside Freyr: installing one is instant,
+works offline and never runs anything downloaded. The catalog itself is live, read from
+[`extensions/registry.json`](extensions/registry.json); an extension that needs a newer
+Freyr shows **Update to get it** and arrives with the signed update.
+
+| Extension | What it does |
+|---|---|
+| **Privacy Blur** | Covers the message list and reading pane until you press and hold on it (1.25 s by default, adjustable from 0.25 s to 10 s). It covers itself again when Freyr loses focus or goes to the tray, or from the eye icon in the sidebar, and keeps subjects out of the title bar and notifications. |
+
+To write one, see [`extensions/README.md`](extensions/README.md).
 
 ## Security
 
@@ -118,6 +157,17 @@ cargo test --workspace
 
 On Windows you need the MSVC build tools.
 
+## Releasing
+
+1. Bump `version` in the root `Cargo.toml` and add a section to `CHANGELOG.md`.
+2. Push a tag `vX.Y.Z` matching that version.
+
+The [release workflow](.github/workflows/release.yml) builds Windows, macOS (Apple silicon
+and Intel) and Linux, signs each bare binary with the `UPDATE_SIGNING_KEY` Actions secret
+(an Ed25519 PEM key whose public half is `PUBLIC_KEY` in `crates/app/src/update.rs`; the job
+refuses to run if they differ), and publishes the archives, the signed binaries for the
+updater, `SHA256SUMS.txt` and the changelog section as release notes.
+
 ## Layout
 
 ```
@@ -132,8 +182,15 @@ crates/
     src/providers.rs     provider registry: restore and sign-in, behind dyn MailBackend
     src/mail.rs          state + background sync + optimistic actions
     src/workspace.rs     root view, actions and key bindings
+    src/update.rs        GitHub Releases client, signature check, in-place swap
+    src/updater.rs       update state machine (check, download, ready, relaunch)
+    src/instance.rs      single instance: lock file + loopback handshake
+    src/extensions/      extension registry, live catalog, Privacy Blur
+    src/desktop/         tray, notifications, sounds, login item, window helpers
     src/components/      sidebar, titlebar, message_list, reader, status_bar, composer,
-                         text_input, setup (provider picker, forms), welcome (Google guide)
+                         text_input, setup (provider picker, forms), welcome (Google guide),
+                         settings, changelog (What's new), extensions (marketplace)
+extensions/        live extension catalog (registry.json)
 site/              landing page (React + React Bits, built with Bun) for GitHub Pages
 ```
 

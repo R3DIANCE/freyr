@@ -90,6 +90,8 @@ export function Shortcuts() {
           </p>
           <div className="mt-5 border-t border-line pt-4 text-[11.5px] leading-relaxed text-placeholder">
             j/k move · s star · e archive · r reply · c compose · / search · t theme
+            <br />
+            Ctrl+, settings · Ctrl+Shift+X extensions · Ctrl+N compose
           </div>
         </aside>
       </div>

@@ -1,4 +1,4 @@
-import { EyeOff, FileCode2, KeyRound, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BadgeCheck, EyeOff, FileCode2, KeyRound, ScanEye, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Section } from "../components/Section";
 
 type Point = { icon: LucideIcon; title: string; body: string };
@@ -6,18 +6,28 @@ type Point = { icon: LucideIcon; title: string; body: string };
 const POINTS: Point[] = [
   {
     icon: ShieldCheck,
-    title: "Google OAuth 2.0 with PKCE",
-    body: "Sign-in uses the OAuth 2.0 authorization-code flow with PKCE, and Google redirects back to a loopback address on your own machine.",
+    title: "OAuth 2.0 with PKCE",
+    body: "Google and Microsoft sign-in uses the authorization-code flow with PKCE and redirects back to a loopback address on your own machine. Other providers use an app password.",
   },
   {
     icon: KeyRound,
-    title: "Tokens in the OS keychain",
-    body: "Refresh tokens are stored by your operating system's credential store, never in plain files on disk.",
+    title: "Secrets in the OS keychain",
+    body: "Refresh tokens and app passwords are kept in your operating system's credential store, never in plain files on disk.",
   },
   {
     icon: EyeOff,
     title: "Plain text, no trackers",
     body: "Messages render as plain text. Remote images, tracking pixels and other third-party content are never loaded.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "Signed updates",
+    body: "Each release binary is signed in CI with a key that never leaves GitHub's secret store. Freyr checks the signature against a key built into the app before installing anything.",
+  },
+  {
+    icon: ScanEye,
+    title: "Privacy Blur",
+    body: "An optional extension that covers your inbox until you press and hold, so nobody reads over your shoulder.",
   },
   {
     icon: FileCode2,
@@ -45,7 +55,7 @@ export function Privacy() {
       id="privacy"
       eyebrow="Security & privacy"
       title="Private by default."
-      lead="Freyr signs in with Google's standard OAuth flow, keeps credentials where your operating system keeps its secrets, and never loads remote content on a sender's behalf."
+      lead="Freyr talks straight to your mail provider, with no Freyr server in between. It keeps credentials where your operating system keeps its secrets, never loads remote content on a sender's behalf, and only installs updates signed by the project."
       className="bg-panel/40"
     >
       <div className="grid gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
@@ -79,7 +89,7 @@ export function Privacy() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-line bg-bg">
-            <div className="border-b border-line px-4 py-2.5 text-[12px] text-placeholder">where refresh tokens live</div>
+            <div className="border-b border-line px-4 py-2.5 text-[12px] text-placeholder">where tokens and passwords live</div>
             <dl className="divide-y divide-line">
               {KEYCHAINS.map(({ os, store }) => (
                 <div key={os} className="flex items-center justify-between px-4 py-3">

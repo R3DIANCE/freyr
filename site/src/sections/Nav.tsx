@@ -6,6 +6,7 @@ import { toggleTheme, useTheme } from "../lib/theme";
 
 const LINKS = [
   { href: "#features", label: "Features" },
+  { href: "#extensions", label: "Extensions" },
   { href: "#privacy", label: "Privacy" },
   { href: "#shortcuts", label: "Shortcuts" },
   { href: "#build", label: "Build" },
