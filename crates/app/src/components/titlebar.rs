@@ -11,7 +11,8 @@ use crate::{
     workspace::{Archive, Forward, OpenInGmail, Reply, ToggleRead, ToggleStar, Trash, Workspace},
 };
 
-pub fn render(mail: &Mail, window: &Window, cx: &Context<Workspace>) -> AnyElement {
+/// `hidden`: Privacy Blur is covering mail, so the subject is withheld too.
+pub fn render(mail: &Mail, hidden: bool, window: &Window, cx: &Context<Workspace>) -> AnyElement {
     let count = mail.visible().len();
     let selected = mail.selected_message();
     let title = match &mail.mailbox {
@@ -53,8 +54,9 @@ pub fn render(mail: &Mail, window: &Window, cx: &Context<Workspace>) -> AnyEleme
         );
 
     let subject: SharedString = selected
+        .filter(|_| !hidden)
         .map(|m| SharedString::from(crate::util::non_empty(&m.subject, "(no subject)")))
-        .unwrap_or_else(|| "No message selected".into());
+        .unwrap_or_else(|| if hidden { "Content hidden" } else { "No message selected" }.into());
 
     let actions = selected.map(|m| {
         let is_draft = m.is_draft();

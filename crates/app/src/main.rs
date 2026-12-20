@@ -6,14 +6,18 @@
 
 mod components;
 mod desktop;
+mod extensions;
 mod icons;
+mod instance;
 mod mail;
 mod providers;
 mod theme;
+mod update;
+mod updater;
 mod util;
 mod workspace;
 
-use std::borrow::Cow;
+use std::{borrow::Cow, time::Duration};
 
 use gpui::{prelude::*, px, size, App, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
 use gpui_platform::application;
@@ -32,6 +36,24 @@ fn load_fonts(cx: &App) {
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,freyr=info")).init();
 
+    // One Freyr per user: a second launch brings the running one forward.
+    // A freshly updated binary first waits for its predecessor to exit.
+    let dir = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr");
+    let wait = if update::was_updated() { Duration::from_secs(10) } else { Duration::ZERO };
+    let show_requests = match instance::acquire(&dir, wait) {
+        Ok(instance::Role::Primary(mut instance)) => {
+            let rx = instance.show_requests.take();
+            // Held (with its lock) for the life of the process.
+            Box::leak(Box::new(instance));
+            rx
+        }
+        Ok(instance::Role::Secondary) => return,
+        Err(e) => {
+            log::warn!("single-instance check failed, continuing: {e}");
+            None
+        }
+    };
+
     application().with_assets(icons::Assets).run(|cx: &mut App| {
         load_fonts(cx);
         workspace::bind_keys(cx);
@@ -49,7 +71,7 @@ fn main() {
                 window_min_size: Some(size(px(900.), px(560.))),
                 ..Default::default()
             },
-            |window, cx| cx.new(|cx| workspace::Workspace::new(window, cx)),
+            |window, cx| cx.new(|cx| workspace::Workspace::new(show_requests, window, cx)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);

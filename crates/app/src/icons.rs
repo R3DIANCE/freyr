@@ -47,9 +47,16 @@ icons! {
     KEY = "key-round.svg";
     BACK = "arrow-left.svg";
     GLOBE = "globe.svg";
+    SPARKLES = "sparkles.svg";
+    DOWNLOAD = "download.svg";
     SETTINGS = "settings.svg";
     BELL = "bell.svg";
     VOLUME = "volume-2.svg";
+    EYE = "eye.svg";
+    EYE_OFF = "eye-off.svg";
+    BLOCKS = "blocks.svg";
+    MINUS = "minus.svg";
+    PLUS = "plus.svg";
 }
 
 /// Bundled fonts, shared by the text system and the SVG renderer.

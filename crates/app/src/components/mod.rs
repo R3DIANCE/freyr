@@ -1,7 +1,9 @@
 //! UI components. Stateful ones (`TextInput`, `Composer`) are entities; the
 //! rest are render functions over the mail model.
 
+pub mod changelog;
 pub mod composer;
+pub mod extensions;
 pub mod message_list;
 pub mod reader;
 pub mod settings;

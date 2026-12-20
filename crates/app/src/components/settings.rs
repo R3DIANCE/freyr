@@ -12,10 +12,10 @@ use crate::{
     icons::{self, icon},
     mail::Mail,
     theme,
+    updater::UpdateState,
     workspace::Workspace,
 };
 
-const REPO: &str = "https://github.com/R3DIANCE/freyr";
 
 fn section(title: &'static str) -> gpui::Div {
     div()
@@ -93,6 +93,36 @@ fn segmented<T: Copy + PartialEq + 'static>(
 }
 
 pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElement {
+    let (update_status, update_action) = {
+        let u = ws.updater.read(cx);
+        let check = || {
+            button("upd-check", "Check now", false)
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.updater.update(cx, |u, cx| u.check(cx))))
+                .into_any_element()
+        };
+        match &u.state {
+            UpdateState::Idle => ("Not checked yet.".to_string(), check()),
+            UpdateState::Checking => ("Checking…".into(), div().into_any_element()),
+            UpdateState::UpToDate => (format!("Freyr {VERSION} is the latest version."), check()),
+            UpdateState::Available(r) => (
+                format!("Freyr {} is available.", r.version),
+                icon_button("upd-install", icons::DOWNLOAD, "Install", true)
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.updater.update(cx, |u, cx| u.install(cx))))
+                    .into_any_element(),
+            ),
+            UpdateState::Downloading { version, progress } => (
+                format!("Downloading {version}… {}%", (progress * 100.0).round() as u32),
+                div().into_any_element(),
+            ),
+            UpdateState::Ready(v) => (
+                format!("Freyr {v} is installed. It takes over the next time Freyr is hidden, or now:"),
+                button("upd-restart", "Restart now", true)
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.restart_for_update(cx)))
+                    .into_any_element(),
+            ),
+            UpdateState::Failed(e) => (e.clone(), check()),
+        }
+    };
     let s = mail.settings();
     let has_tray = ws.has_tray();
     let dark = theme::is_dark();
@@ -211,6 +241,22 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                     |this, _: &ClickEvent, _, cx| this.test_notification(cx),
                 ))),
         )
+        // ------------------------------------------------------- extensions
+        .child(section("Extensions"))
+        .child(row(
+            "Extensions",
+            format!("{} installed. Free add-ons like Privacy Blur.", s.extensions.installed.len()),
+            icon_button("open-extensions", icons::BLOCKS, "Browse", false)
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_extensions(cx))),
+        ))
+        // ---------------------------------------------------------- updates
+        .child(section("Updates"))
+        .child(row(
+            "Install updates automatically",
+            "Signed updates download in the background and apply on the next restart.",
+            switch("set-auto-update", s.auto_update, true, |s, v| s.auto_update = v, cx),
+        ))
+        .child(row("Status", update_status, update_action))
         // ------------------------------------------------------------ about
         .child(section("About"))
         .child(
@@ -237,8 +283,8 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                     cx.open_url("https://r3diance.github.io/freyr/")
                 })))
                 .child(
-                    button("about-releases", "Releases", false)
-                        .on_click(cx.listener(|_, _: &ClickEvent, _, cx| cx.open_url(&format!("{REPO}/releases")))),
+                    icon_button("about-changelog", icons::SPARKLES, "What's new", false)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_changelog(cx))),
                 ),
         );
 

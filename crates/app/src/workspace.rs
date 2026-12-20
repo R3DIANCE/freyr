@@ -1,7 +1,7 @@
 //! Root view: owns the mail model, the search field and the composer, maps
 //! actions to model calls and lays out the components.
 
-use std::time::Duration;
+use std::{sync::mpsc, time::Duration};
 
 use gpui::{
     actions, div, prelude::*, px, rgb, App, Context, Entity, FocusHandle, Focusable, KeyBinding,
@@ -12,7 +12,7 @@ use mail_core::{Mailbox, ProviderKind};
 use crate::{
     components::{
         composer::{self, ComposeInit, Composer, ComposerEvent},
-        message_list, reader, settings, sidebar, status_bar,
+        changelog, extensions as market, message_list, reader, settings, sidebar, status_bar,
         text_input::{self, InputEvent, TextInput},
         setup::{SetupPage, SetupState},
         titlebar, ui, welcome,
@@ -21,8 +21,10 @@ use crate::{
         self,
         tray::{Tray, TrayCommand},
     },
+    extensions::{privacy_blur::{self, Privacy}, Market},
     mail::{BodyState, Mail, MailEvent},
-    theme,
+    theme, update,
+    updater::{UpdateState, Updater},
 };
 
 actions!(
@@ -30,7 +32,7 @@ actions!(
     [
         SelectNext, SelectPrev, ToggleStar, ToggleRead, Archive, Trash, ReportSpam, Reply,
         ReplyAll, Forward, Compose, FocusSearch, Cancel, ToggleTheme, Refresh, AddAccount,
-        NextAccount, OpenInGmail, GotoInbox, OpenSettings, Quit,
+        NextAccount, OpenInGmail, GotoInbox, OpenSettings, OpenExtensions, Quit,
     ]
 );
 
@@ -55,6 +57,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(sec!("r"), Refresh, Some("Mail")),
         KeyBinding::new(sec!("q"), Quit, None),
         KeyBinding::new(sec!(","), OpenSettings, Some("Mail")),
+        KeyBinding::new(sec!("shift-x"), OpenExtensions, Some("Mail")),
         KeyBinding::new("escape", Cancel, Some("Mail")),
         KeyBinding::new("down", SelectNext, Some("Mail")),
         KeyBinding::new("up", SelectPrev, Some("Mail")),
@@ -133,10 +136,16 @@ pub struct Workspace {
     accounts_seen: usize,
     pub list_scroll: ScrollHandle,
     pub settings_open: bool,
+    pub changelog_open: bool,
+    pub market: Market,
+    pub privacy: Privacy,
+    pub updater: Entity<Updater>,
     tray: Option<Tray>,
+    /// Another launch asked this instance to come to the front.
+    show_requests: Option<mpsc::Receiver<()>>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
-    _tray_poll: Option<Task<()>>,
+    _desktop_poll: Option<Task<()>>,
 }
 
 impl Focusable for Workspace {
@@ -146,7 +155,7 @@ impl Focusable for Workspace {
 }
 
 impl Workspace {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(show_requests: Option<mpsc::Receiver<()>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         #[cfg(feature = "demo")]
         let mail = cx.new(Mail::demo);
         #[cfg(not(feature = "demo"))]
@@ -158,7 +167,17 @@ impl Workspace {
         window.focus(&focus_handle, cx);
         desktop::notify::register();
         let tray = Tray::new();
+        let staging = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr").join("updates");
+        let auto_update = mail.read(cx).settings().auto_update;
+        let updater = cx.new(|cx| Updater::new(staging, auto_update, cx));
         let subs = vec![
+            cx.observe(&updater, |_, _, cx| cx.notify()),
+            // Privacy Blur covers mail again as soon as the window loses focus.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() && this.privacy.revealed {
+                    this.conceal(cx);
+                }
+            }),
             cx.observe(&mail, |this, mail, cx| {
                 this.scroll_selection_into_view(cx);
                 let unread = mail.read(cx).total_unread();
@@ -214,8 +233,13 @@ impl Workspace {
             setup,
             accounts_seen,
             settings_open: false,
+            changelog_open: false,
+            market: Market::default(),
+            privacy: Privacy::default(),
+            updater,
             tray,
-            _tray_poll: None,
+            show_requests,
+            _desktop_poll: None,
             composer: None,
             account_menu: false,
             welcome_step: 0,
@@ -226,6 +250,23 @@ impl Workspace {
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_SETTINGS").is_ok() {
             this.settings_open = true;
+        }
+        #[cfg(feature = "demo")]
+        if std::env::var("FREYR_CHANGELOG").is_ok() {
+            this.open_changelog(cx);
+        }
+        #[cfg(feature = "demo")]
+        if std::env::var("FREYR_PRIVACY").is_ok() {
+            this.mail.update(cx, |m, cx| {
+                m.update_settings(|s| { s.extensions.installed.insert(privacy_blur::ID.into()); }, cx)
+            });
+        }
+        #[cfg(feature = "demo")]
+        if let Ok(v) = std::env::var("FREYR_EXTENSIONS") {
+            this.open_extensions(cx);
+            if v == "privacy" {
+                this.market.selected = Some(privacy_blur::ID.into());
+            }
         }
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_TEST_NOTIFY").is_ok() {
@@ -269,21 +310,11 @@ impl Workspace {
             }
             !hide
         });
-        if self.tray.is_none() {
-            return;
-        }
-        // Tray clicks and menu choices arrive on a channel; poll it gently.
-        self._tray_poll = Some(cx.spawn_in(window, async move |this, cx| loop {
+        // Tray clicks, "show yourself" requests from a second launch and a
+        // pending update all arrive off the UI thread; poll them gently.
+        self._desktop_poll = Some(cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_millis(150)).await;
-            let commands = Tray::poll();
-            if commands.is_empty() {
-                continue;
-            }
-            let alive = this.update_in(cx, |this, window, cx| {
-                for command in commands {
-                    this.on_tray(command, window, cx);
-                }
-            });
+            let alive = this.update_in(cx, |this, window, cx| this.poll_desktop(window, cx));
             if alive.is_err() {
                 break;
             }
@@ -292,6 +323,65 @@ impl Workspace {
         if desktop::started_in_background() {
             cx.defer_in(window, |_, window, cx| desktop::window::hide(window, cx));
         }
+    }
+
+    fn poll_desktop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tray.is_some() {
+            for command in Tray::poll() {
+                self.on_tray(command, window, cx);
+            }
+        }
+        if self.show_requests.as_ref().is_some_and(|rx| rx.try_iter().count() > 0) {
+            desktop::window::show(window, cx);
+        }
+        if self.privacy.revealed && !desktop::window::is_visible(window) {
+            self.conceal(cx);
+        }
+        // An installed update takes over silently while nobody is looking.
+        let ready = matches!(self.updater.read(cx).state, UpdateState::Ready(_));
+        if ready && self.composer.is_none() && !desktop::window::is_visible(window) {
+            match update::relaunch(true) {
+                Ok(()) => cx.quit(),
+                Err(e) => log::warn!("relaunch after update: {e}"),
+            }
+        }
+    }
+
+    /// "Restart now": start the updated binary and hand over.
+    pub fn restart_for_update(&mut self, cx: &mut Context<Self>) {
+        match update::relaunch(false) {
+            Ok(()) => cx.quit(),
+            Err(e) => self.mail.update(cx, |m, cx| {
+                m.set_status(crate::mail::StatusKind::Error, format!("Couldn't restart: {e}"));
+                cx.notify();
+            }),
+        }
+    }
+
+    fn on_open_extensions(&mut self, _: &OpenExtensions, _: &mut Window, cx: &mut Context<Self>) {
+        if self.market.open {
+            self.close_extensions(cx);
+        } else {
+            self.open_extensions(cx);
+        }
+    }
+
+    pub fn open_changelog(&mut self, cx: &mut Context<Self>) {
+        self.account_menu = false;
+        self.settings_open = false;
+        self.market.open = false;
+        self.changelog_open = true;
+        self.updater.update(cx, |u, cx| {
+            if u.releases.is_empty() || matches!(u.state, UpdateState::Failed(_)) {
+                u.check(cx);
+            }
+        });
+        cx.notify();
+    }
+
+    pub fn close_changelog(&mut self, cx: &mut Context<Self>) {
+        self.changelog_open = false;
+        cx.notify();
     }
 
     fn on_tray(&mut self, command: TrayCommand, window: &mut Window, cx: &mut Context<Self>) {
@@ -327,6 +417,8 @@ impl Workspace {
     ) {
         let s = self.mail.read(cx).settings();
         let (notify, preview, sound, choice) = (s.notifications, s.notification_preview, s.sound, s.sound_choice);
+        // Privacy Blur also keeps senders and subjects out of notifications.
+        let preview = preview && !self.extension_installed(privacy_blur::ID, cx);
         let focused = desktop::window::is_visible(window) && window.is_window_active();
         if notify && !focused {
             desktop::notify::new_mail(account, items, preview);
@@ -340,6 +432,8 @@ impl Workspace {
 
     pub fn on_open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
         self.account_menu = false;
+        self.market.open = false;
+        self.changelog_open = false;
         self.settings_open = !self.settings_open;
         cx.notify();
     }
@@ -354,6 +448,8 @@ impl Workspace {
         let before = self.mail.read(cx).settings().open_at_login;
         self.mail.update(cx, |m, cx| m.update_settings(f, cx));
         let after = self.mail.read(cx).settings().open_at_login;
+        let auto_update = self.mail.read(cx).settings().auto_update;
+        self.updater.update(cx, |u, _| u.auto_install = auto_update);
         if before != after {
             if let Err(e) = desktop::autostart::set(after) {
                 self.mail.update(cx, |m, cx| {
@@ -489,6 +585,12 @@ impl Workspace {
     }
 
     fn on_cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
+        if self.market.open {
+            return self.close_extensions(cx);
+        }
+        if self.changelog_open {
+            return self.close_changelog(cx);
+        }
         if self.settings_open {
             return self.close_settings(cx);
         }
@@ -703,6 +805,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_open_in_gmail))
             .on_action(cx.listener(Self::on_goto_inbox))
             .on_action(cx.listener(Self::on_open_settings))
+            .on_action(cx.listener(Self::on_open_extensions))
             .relative()
             .size_full()
             .flex()
@@ -715,6 +818,8 @@ impl Render for Workspace {
             return root
                 .child(welcome::render(self, mail, window, cx))
                 .when(self.settings_open, |d| d.child(settings::render(self, mail, cx)))
+                .when(self.changelog_open, |d| d.child(changelog::render(self, cx)))
+                .when(self.market.open, |d| d.child(market::render(self, cx)))
                 .into_any_element();
         }
 
@@ -726,19 +831,23 @@ impl Render for Workspace {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .child(titlebar::render(mail, window, cx))
+                    .child(titlebar::render(mail, self.privacy_covered(cx), window, cx))
                     .child(
                         div()
                             .flex_1()
                             .min_h(px(0.))
                             .flex()
+                            .relative()
                             .child(message_list::render(self, mail, window, cx))
-                            .child(reader::render(mail, cx)),
+                            .child(reader::render(mail, cx))
+                            .when(self.privacy_covered(cx), |d| d.child(privacy_blur::render(self, cx))),
                     )
                     .child(status_bar::render(mail, self.composer.is_some(), cx)),
             )
             .children(self.composer.clone())
             .when(self.settings_open, |d| d.child(settings::render(self, mail, cx)))
+            .when(self.changelog_open, |d| d.child(changelog::render(self, cx)))
+            .when(self.market.open, |d| d.child(market::render(self, cx)))
             .into_any_element()
     }
 }

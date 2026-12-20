@@ -21,7 +21,8 @@ jobs:
             target: x86_64-pc-windows-msvc
           - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-13
+          # Cross-compiled on Apple silicon: Intel runners are being retired.
+          - os: macos-latest
             target: x86_64-apple-darwin
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
@@ -41,31 +42,85 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
+      - name: Check version matches tag
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Cargo.toml is $version but tag is $GITHUB_REF_NAME"; exit 1; }
       # No OAuth client is embedded: users bring their own (see README).
       - name: Build
         run: cargo build --profile dist --locked -p freyr --target ${{ matrix.target }}
       - name: Package
         shell: bash
         run: |
+          mkdir dist
           name="freyr-${GITHUB_REF_NAME}-${{ matrix.target }}"
           mkdir "$name"
-          cp README.md "$name/"
+          cp README.md CHANGELOG.md "$name/"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp "target/${{ matrix.target }}/dist/freyr.exe" "$name/"
-            7z a "$name.zip" "$name" > /dev/null
-            echo "ASSET=$name.zip" >> "$GITHUB_ENV"
+            bin="target/${{ matrix.target }}/dist/freyr.exe"
+            cp "$bin" "$name/"
+            7z a "dist/$name.zip" "$name" > /dev/null
+            # The bare binary is what the in-app updater downloads.
+            cp "$bin" "dist/freyr-${{ matrix.target }}.exe"
           else
-            cp "target/${{ matrix.target }}/dist/freyr" "$name/"
-            tar czf "$name.tar.gz" "$name"
-            echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
+            bin="target/${{ matrix.target }}/dist/freyr"
+            cp "$bin" "$name/"
+            tar czf "dist/$name.tar.gz" "$name"
+            cp "$bin" "dist/freyr-${{ matrix.target }}"
           fi
-      - name: Checksum
-        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Sign update binaries
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          if command -v sha256sum >/dev/null; then sha256sum "$ASSET" > "$ASSET.sha256"; else shasum -a 256 "$ASSET" > "$ASSET.sha256"; fi
+          set -euo pipefail
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "UPDATE_SIGNING_KEY secret is missing"; exit 1; }
+          umask 077
+          key="$RUNNER_TEMP/update_key.pem"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
+          openssl pkey -in "$key" -pubout -out "$RUNNER_TEMP/update_pub.pem"
+          # The app only accepts signatures from the key compiled into it.
+          expected=$(sed -n '/const PUBLIC_KEY/,/];/{/const PUBLIC_KEY/d;p}' crates/app/src/update.rs \
+            | tr -cd '0-9,' | tr ',' '\n' | grep . | while read -r n; do printf '%02x' "$n"; done)
+          actual=$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')
+          [ "$expected" = "$actual" ] || { echo "Signing key does not match PUBLIC_KEY in update.rs"; exit 1; }
+          cd dist
+          for f in freyr-x86_64-pc-windows-msvc.exe freyr-aarch64-apple-darwin freyr-x86_64-apple-darwin freyr-x86_64-unknown-linux-gnu; do
+            [ -f "$f" ] || { echo "missing $f"; exit 1; }
+            openssl pkeyutl -sign -inkey "$key" -rawin -in "$f" -out "$f.sig"
+            openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/update_pub.pem" -rawin -in "$f" -sigfile "$f.sig"
+          done
+          rm -f "$key"
+          sha256sum * > SHA256SUMS.txt
+          ls -l
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## / { if (found) exit; if (index($0, "[" v "]") || $2 == v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See the commit history for this release." > notes.md
+          cat notes.md
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ${{ env.ASSET }}
-            ${{ env.ASSET }}.sha256
-          generate_release_notes: true
+          name: Freyr ${{ github.ref_name }}
+          body_path: notes.md
+          files: dist/*

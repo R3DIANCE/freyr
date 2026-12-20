@@ -26,6 +26,11 @@ fn mailbox_icon(m: &Mailbox) -> &'static str {
 }
 
 pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElement {
+    let updater = ws.updater.read(cx);
+    let update_available = updater.update_available();
+    let update_ready = matches!(updater.state, crate::updater::UpdateState::Ready(_));
+    let privacy_on = ws.extension_installed(crate::extensions::privacy_blur::ID, cx);
+    let covered = ws.privacy_covered(cx);
     let account = mail.active_account();
     let account_label = account.map(|a| a.account.label().to_string()).unwrap_or_else(|| "Add an account".into());
     let needs_reauth = account.is_some_and(|a| a.needs_reauth);
@@ -173,6 +178,18 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                         .tooltip(tooltip("Refresh", None))
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.on_refresh(&Refresh, window, cx))),
                 )
+                .when(privacy_on, |d| {
+                    d.child(
+                        ghost_icon("sidebar-conceal", if covered { icons::EYE_OFF } else { icons::EYE })
+                            .tooltip(tooltip(if covered { "Content hidden: hold on it to reveal" } else { "Hide content" }, None))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.conceal(cx))),
+                    )
+                })
+                .child(
+                    ghost_icon("sidebar-extensions", icons::BLOCKS)
+                        .tooltip(tooltip("Extensions", Some(if cfg!(target_os = "macos") { "⌘⇧X" } else { "Ctrl+Shift+X" })))
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_extensions(cx))),
+                )
                 .child(
                     ghost_icon("sidebar-settings", icons::SETTINGS)
                         .tooltip(tooltip("Settings", Some(if cfg!(target_os = "macos") { "⌘," } else { "Ctrl+," })))
@@ -252,12 +269,46 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                             )
                         }),
                 )
+                .when(update_ready, |d| {
+                    d.child(
+                        ui::button("sb-restart", "Restart to update", true)
+                            .h(px(22.))
+                            .text_size(px(11.))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.restart_for_update(cx))),
+                    )
+                })
                 .child(
                     div()
                         .flex_none()
                         .text_size(px(11.))
                         .text_color(rgb(theme::dim()))
                         .child(format!("v{}", ui::VERSION)),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .child(
+                            ui::ghost_icon_tinted(
+                                "sb-changelog",
+                                icons::SPARKLES,
+                                if update_available { theme::accent() } else { theme::icon_muted() },
+                            )
+                            .tooltip(ui::tooltip("What's new", None))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_changelog(cx))),
+                        )
+                        .when(update_available, |d| {
+                            d.child(
+                                div()
+                                    .absolute()
+                                    .top(px(3.))
+                                    .right(px(3.))
+                                    .size(px(7.))
+                                    .rounded_full()
+                                    .bg(rgb(theme::accent()))
+                                    .border_1()
+                                    .border_color(rgb(theme::sidebar())),
+                            )
+                        }),
                 ),
         )
         .into_any_element()

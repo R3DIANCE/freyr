@@ -25,6 +25,12 @@ env_logger = { version = "0.11", default-features = false, features = ["auto-col
 notify-rust = "4.19"
 raw-window-handle = "0.6"
 dirs.workspace = true
+ureq.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+getrandom.workspace = true
+self-replace = "1.5"
+ed25519-dalek = { version = "3", default-features = false }
 
 [features]
 # Screenshot fixture with fictional sample data. Never enabled in release builds.

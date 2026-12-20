@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "extensions": [
+    {
+      "id": "privacy-blur",
+      "name": "Privacy Blur",
+      "tagline": "Hide your mail until you press and hold to reveal it.",
+      "description": "Covers the message list and reading pane so nobody can read over your shoulder. Press and hold to reveal; the hold time is configurable. The cover returns when Freyr loses focus.",
+      "author": "Freyr",
+      "category": "Privacy",
+      "icon": "eye-off",
+      "min_version": "0.3.1"
+    }
+  ]
+}

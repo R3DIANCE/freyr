@@ -71,6 +71,31 @@ pub struct Settings {
     /// Play a sound when new mail arrives.
     pub sound: bool,
     pub sound_choice: NotificationSound,
+    /// Download and install updates automatically.
+    pub auto_update: bool,
+    /// Installed extensions and their options.
+    pub extensions: Extensions,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Extensions {
+    /// Ids of installed (enabled) extensions.
+    pub installed: std::collections::BTreeSet<String>,
+    pub privacy_blur: PrivacyBlur,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PrivacyBlur {
+    /// How long to press and hold before content is revealed.
+    pub hold_ms: u32,
+}
+
+impl Default for PrivacyBlur {
+    fn default() -> Self {
+        Self { hold_ms: 1250 }
+    }
 }
 
 impl Default for Settings {
@@ -86,6 +111,8 @@ impl Default for Settings {
             notification_preview: true,
             sound: true,
             sound_choice: NotificationSound::default(),
+            auto_update: true,
+            extensions: Extensions::default(),
         }
     }
 }

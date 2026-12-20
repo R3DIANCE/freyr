@@ -1,0 +1,31 @@
+# Changelog
+
+## [0.3.1] - 2026-12-20
+
+### Extensions marketplace
+- New **Extensions** panel (blocks icon in the sidebar, or Ctrl/Cmd+Shift+X) with free add-ons you install with one click.
+- The catalog updates live from GitHub. An extension that needs a newer Freyr shows **Update to get it**.
+
+### Privacy Blur (first extension)
+- Covers the message list and reading pane until you **press and hold** on it. The hold time defaults to 1.25 s and can be changed.
+- Covers itself again when Freyr loses focus or goes to the tray, or when you click the eye in the sidebar.
+- Hides the subject from the title bar and keeps senders and subjects out of notifications.
+
+### In-app updates
+- Freyr checks for new releases and installs them in the background, with no installer and no admin rights.
+- Every update is checked against an Ed25519 signature before it replaces the app.
+- The new version takes over by itself the next time Freyr sits in the tray, or right away with **Restart now**.
+- New **Updates** section in Settings: install automatically, check now, see download progress.
+
+### What's new panel
+- Release notes from GitHub, next to the version number in the sidebar. A dot appears when an update is available.
+
+### Single instance
+- Launching Freyr while it is already running brings the open window to the front instead of starting a second copy.
+
+## [0.3.0] - 2026-12-20
+
+- First public release: native multi-account mail client built with GPUI.
+- Gmail (OAuth or app password), Outlook / Microsoft 365, iCloud, Yahoo, Fastmail, Zoho, GMX, Yandex, Proton Bridge and any IMAP/SMTP server.
+- Tray icon with unread badge, close to tray, open at login.
+- Desktop notifications and sounds, light and dark themes.

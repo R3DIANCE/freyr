@@ -33,7 +33,14 @@ Setup can be skipped on first launch and done later from the account menu.
   menu for compose, check mail, settings and quit; optional start at login
 - Desktop notifications for new mail (sender and subject, or a count only) and a choice
   of system sounds
-- Settings panel (`Ctrl+,`): theme, tray, login item, notifications, sounds
+- Settings panel (`Ctrl+,`): theme, tray, login item, notifications, sounds, updates
+- **In-app updates:** new releases install in the background, signature-checked, with no
+  installer; the new version takes over silently while Freyr is in the tray (or via *Restart now*)
+- **What's new** panel with live release notes, next to the version in the sidebar
+- **Extensions marketplace** (`Ctrl+Shift+X`), free add-ons, catalog in [`extensions/`](extensions/):
+  - **Privacy Blur**: mail stays covered until you press and hold for a configurable time
+    (1.25 s by default); covers itself again when Freyr loses focus
+- One instance at a time: launching Freyr again brings the running window to the front
 - Keyboard first: `j/k` move, `s` star, `u` read, `e` archive, `#` trash, `r` reply,
   `a` reply all, `f` forward, `c` compose, `/` search, `t` theme, `o` open in the web client
 
@@ -55,6 +62,10 @@ Setup can be skipped on first launch and done later from the account menu.
 - **Hardened I/O:** bounded timeouts and response sizes, retries with backoff that honour
   `Retry-After`, ids validated before use, IMAP arguments quoted with CR/LF/NUL rejected,
   headers encoded by `mail-builder` so they cannot be injected.
+- **Signed updates:** each release binary carries an Ed25519 signature made in CI from a
+  key that exists only as an Actions secret; the app verifies it against its built-in
+  public key before swapping the executable, and downloads are HTTPS-only and size-capped.
+- **Single-instance handshake** over loopback with a random per-run token.
 - Password fields are masked and never exposed to the IME or accessibility layer.
 - `accounts.json` / `settings.json` hold no secrets, are written atomically, and are
   user-only on Unix.
