@@ -4,7 +4,7 @@ use gpui::{div, prelude::*, px, rgb, AnyElement, ClickEvent, Context};
 use mail_core::Mailbox;
 
 use crate::{
-    components::ui::{self, avatar, count_badge, ghost_icon, sidebar_row, sidebar_section},
+    components::ui::{self, avatar, count_badge, ghost_icon, sidebar_row, sidebar_section, tooltip},
     icons::{self, icon},
     mail::{Mail, SignIn},
     theme,
@@ -147,18 +147,32 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                 .pr(px(6.))
                 .child(icon(icons::MAIL, 15., theme::accent()))
                 .child(ui::drag_space())
-                .child(ghost_icon("sidebar-search", icons::SEARCH).on_click(cx.listener(
-                    |this, _: &ClickEvent, window, cx| this.on_focus_search(&FocusSearch, window, cx),
-                )))
+                .child(
+                    ghost_icon("sidebar-compose", icons::COMPOSE)
+                        .tooltip(tooltip("Compose", Some("C")))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.on_compose(&Compose, window, cx)
+                        })),
+                )
+                .child(
+                    ghost_icon("sidebar-search", icons::SEARCH)
+                        .tooltip(tooltip("Search", Some("/")))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.on_focus_search(&FocusSearch, window, cx)
+                        })),
+                )
                 .child(
                     ghost_icon("theme-toggle", if theme::is_dark() { icons::SUN } else { icons::MOON })
+                        .tooltip(tooltip(if theme::is_dark() { "Light theme" } else { "Dark theme" }, Some("T")))
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                             this.on_toggle_theme(&ToggleTheme, window, cx)
                         })),
                 )
-                .child(ghost_icon("sync", icons::REFRESH).on_click(cx.listener(
-                    |this, _: &ClickEvent, window, cx| this.on_refresh(&Refresh, window, cx),
-                ))),
+                .child(
+                    ghost_icon("sync", icons::REFRESH)
+                        .tooltip(tooltip("Refresh", None))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.on_refresh(&Refresh, window, cx))),
+                ),
         )
         .child(
             div()
@@ -192,12 +206,7 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                 })),
         )
         .children(account_menu)
-        .child(
-            sidebar_row("compose-row", icons::COMPOSE, None, "Compose", false).on_click(cx.listener(
-                |this, _: &ClickEvent, window, cx| this.on_compose(&Compose, window, cx),
-            )),
-        )
-        .child(div().mt(px(6.)).h(px(1.)).flex_none().bg(rgb(theme::border())))
+        .child(div().h(px(1.)).flex_none().bg(rgb(theme::border())))
         .child(
             div()
                 .id("sidebar-scroll")
@@ -235,6 +244,13 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                                 if mail.accounts.len() == 1 { "" } else { "s" }
                             )
                         }),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.))
+                        .text_color(rgb(theme::dim()))
+                        .child(format!("v{}", ui::VERSION)),
                 ),
         )
         .into_any_element()

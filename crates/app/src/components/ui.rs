@@ -1,8 +1,8 @@
 //! Stateless building blocks styled after Delta (buttons, rows, chips, avatars).
 
 use gpui::{
-    div, prelude::*, px, rgb, rgba, AnyElement, Div, ElementId, FontWeight, SharedString, Stateful,
-    Window, WindowControlArea,
+    div, prelude::*, px, rgb, rgba, AnyElement, AnyView, App, Context, Div, ElementId, FontWeight, SharedString,
+    Stateful, Window, WindowControlArea,
 };
 
 use crate::{icons, icons::icon, theme, util};
@@ -56,6 +56,44 @@ pub fn icon_button(
     button_base(id, primary)
         .child(icon(path, 13., if primary { theme::accent_text() } else { theme::muted() }))
         .child(label.into())
+}
+
+/// The app version, shown in the sidebar footer.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// A small floating label with an optional key hint, shown on hover.
+pub struct Tooltip {
+    text: SharedString,
+    keys: Option<&'static str>,
+}
+
+impl Render for Tooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // Offset so the bubble doesn't sit under the cursor.
+        div().pl(px(8.)).pt(px(10.)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py(px(3.))
+                .rounded_md()
+                .bg(rgb(theme::elevated()))
+                .border_1()
+                .border_color(rgb(theme::border_strong()))
+                .shadow_md()
+                .font_family(UI_FONT)
+                .text_size(px(12.))
+                .text_color(rgb(theme::text()))
+                .child(self.text.clone())
+                .when_some(self.keys, |d, k| d.child(kbd(k))),
+        )
+    }
+}
+
+/// Builder for `.tooltip(...)`: `tooltip("Compose", Some("C"))`.
+pub fn tooltip(text: &'static str, keys: Option<&'static str>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    move |_, cx| cx.new(|_| Tooltip { text: text.into(), keys }).into()
 }
 
 pub fn ghost_icon(id: impl Into<ElementId>, path: &'static str) -> Stateful<Div> {
