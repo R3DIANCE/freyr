@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Site-wide motion preference.
+ * Site-wide motion preference. Animations are on by default; the nav toggle
+ * stores "off" to turn them off for this visitor.
  *
- * "auto" follows the OS (`prefers-reduced-motion`). Windows turns that on when
- * Settings → Accessibility → Visual effects → "Animation effects" is off (or
- * "Adjust for best performance" is picked), and every browser passes it on, so
- * many visitors get a still page without ever asking for one. The nav toggle
- * stores an explicit "on" / "off" that wins over the OS.
+ * The OS setting (`prefers-reduced-motion`) is deliberately not followed:
+ * Windows reports it whenever "Animation effects" is off or "Adjust for best
+ * performance" is picked, so many visitors would get a still page without
+ * ever asking for one. It is only mentioned in the toggle's tooltip.
  */
 export type MotionPref = "auto" | "on" | "off";
 
@@ -32,7 +32,7 @@ export function systemPrefersReduced(): boolean {
 /** Whether effects should be still right now (non-hook form, for effects). */
 export function isReducedMotion(): boolean {
   const pref = readPref();
-  return pref === "off" || (pref === "auto" && systemPrefersReduced());
+  return pref === "off";
 }
 
 function apply() {
@@ -50,10 +50,9 @@ export function setMotionPref(pref: MotionPref) {
   apply();
 }
 
-/** Flip the effective state; going back to what the OS says clears the override. */
+/** Flip animations; "on" is the default, so it just clears the stored choice. */
 export function toggleMotion() {
-  const wantReduced = !isReducedMotion();
-  setMotionPref(wantReduced === systemPrefersReduced() ? "auto" : wantReduced ? "off" : "on");
+  setMotionPref(isReducedMotion() ? "auto" : "off");
 }
 
 function subscribe(cb: () => void) {

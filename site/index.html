@@ -39,7 +39,7 @@
         var t = localStorage.getItem("freyr-theme");
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
         var m = localStorage.getItem("freyr-motion");
-        var still = m === "off" || (m !== "on" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+        var still = m === "off";
         document.documentElement.dataset.motion = still ? "reduce" : "full";
       } catch (e) {}
     </script>

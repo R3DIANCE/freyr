@@ -19,8 +19,8 @@ export function Nav() {
   const still = useReducedMotion();
   const systemStill = useSystemReducedMotion();
   const motionLabel = still
-    ? `Turn animations on${systemStill ? " (your system asks for reduced motion)" : ""}`
-    : "Turn animations off";
+    ? "Turn animations on"
+    : `Turn animations off${systemStill ? " (your system prefers reduced motion)" : ""}`;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
