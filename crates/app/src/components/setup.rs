@@ -373,6 +373,15 @@ pub fn sign_in(kind: ProviderKind, mail: &Mail, cx: &Context<Workspace>) -> AnyE
             ],
             "Sign in with Microsoft",
         ),
+        _ if mail.providers.google.as_ref().is_some_and(|c| c.is_bundled()) => (
+            "Sign in with Google",
+            "Pick your Google account in the browser window that just opened and allow access. Freyr can read, label and send mail but can't permanently delete anything.",
+            &[
+                "Your password goes to Google only. Freyr gets a token, kept in your system keychain.",
+                "No browser window, or closed it by mistake? Choose Reopen browser.",
+            ],
+            "Open Google sign-in",
+        ),
         _ => (
             "Sign in with Google",
             "You'll sign in on Google's own page in your browser. The app can read, label and send mail but can't permanently delete anything.",
@@ -403,7 +412,12 @@ pub fn sign_in(kind: ProviderKind, mail: &Mail, cx: &Context<Workspace>) -> AnyE
                 .items_center()
                 .gap_3()
                 .child(icon(icons::REFRESH, 16., theme::accent()))
-                .child(div().text_color(rgb(theme::muted())).child("Waiting for you to finish in the browser…"))
+                .child(div().flex_1().text_color(rgb(theme::muted())).child("Waiting for you to finish in the browser…"))
+                // Starts a fresh attempt (the old one is cancelled), in case
+                // the browser didn't open or its tab was closed.
+                .child(button("reopen-sign-in", "Reopen browser", false).on_click(cx.listener(
+                    move |this, _: &ClickEvent, _, cx| this.mail.update(cx, |m, cx| m.begin_sign_in(kind, None, cx)),
+                )))
                 .child(button("cancel-sign-in", "Cancel", false).on_click(cx.listener(
                     |this, _: &ClickEvent, _, cx| this.mail.update(cx, |m, cx| m.cancel_sign_in(cx)),
                 )))

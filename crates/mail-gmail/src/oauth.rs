@@ -39,6 +39,8 @@ const REVOKE_URL: &str = "https://oauth2.googleapis.com/revoke";
 pub struct OAuthClient {
     pub client_id: String,
     client_secret: String,
+    /// Compiled into this build (release builds), rather than the user's own.
+    bundled: bool,
 }
 
 impl fmt::Debug for OAuthClient {
@@ -65,7 +67,22 @@ impl OAuthClient {
         Ok(Self {
             client_id,
             client_secret,
+            bundled: false,
         })
+    }
+
+    /// The client compiled into this build, if any. Official releases ship
+    /// one, so Google sign-in needs no setup; source builds bring their own.
+    pub fn bundled() -> Result<Option<Self>> {
+        match (non_empty(option_env!("FREYR_CLIENT_ID")), non_empty(option_env!("FREYR_CLIENT_SECRET"))) {
+            (Some(id), Some(secret)) => Self::new(id, secret).map(|c| Some(Self { bundled: true, ..c })),
+            _ => Ok(None),
+        }
+    }
+
+    /// Whether this is the client compiled into the build (not the user's own).
+    pub fn is_bundled(&self) -> bool {
+        self.bundled
     }
 
     /// Parses the JSON file downloaded from Google Cloud Console
@@ -92,16 +109,12 @@ impl OAuthClient {
     /// `FREYR_CLIENT_SECRET`, for release builds), runtime env, then
     /// `client_secret*.json` in the config directory.
     pub fn discover(config_dir: &Path) -> Result<Option<Self>> {
-        if let (Some(id), Some(secret)) = (
-            option_env!("FREYR_CLIENT_ID"),
-            option_env!("FREYR_CLIENT_SECRET"),
-        ) {
-            return Self::new(id, secret).map(Some);
+        if let Some(client) = Self::bundled()? {
+            return Ok(Some(client));
         }
-        if let (Ok(id), Ok(secret)) = (
-            std::env::var("FREYR_CLIENT_ID"),
-            std::env::var("FREYR_CLIENT_SECRET"),
-        ) {
+        let id = std::env::var("FREYR_CLIENT_ID").ok();
+        let secret = std::env::var("FREYR_CLIENT_SECRET").ok();
+        if let (Some(id), Some(secret)) = (non_empty(id.as_deref()), non_empty(secret.as_deref())) {
             return Self::new(id, secret).map(Some);
         }
         let Ok(entries) = std::fs::read_dir(config_dir) else {
@@ -130,6 +143,11 @@ impl OAuthClient {
             None => Ok(None),
         }
     }
+}
+
+/// CI passes an unset secret as an empty string: treat it as absent.
+fn non_empty(v: Option<&str>) -> Option<&str> {
+    v.map(str::trim).filter(|v| !v.is_empty())
 }
 
 /// Tokens returned by Google. `refresh_token` is only present on first consent.
@@ -183,7 +201,10 @@ pub fn begin(client: &OAuthClient, login_hint: Option<&str>) -> Result<PendingAu
         ("code_challenge_method", "S256"),
         ("state", state.as_str()),
         ("access_type", "offline"),
-        ("prompt", "consent select_account"),
+        // `consent` makes Google return a refresh token even when this
+        // account approved Freyr before. The account chooser is skipped when
+        // we already know which account is signing in (Sign in again).
+        ("prompt", if login_hint.is_some() { "consent" } else { "consent select_account" }),
     ];
     if let Some(hint) = login_hint {
         params.push(("login_hint", hint));
@@ -404,6 +425,23 @@ mod tests {
         assert!(p.url.contains("state="));
         assert!(p.url.contains("127.0.0.1"));
         assert!(!p.url.contains("client_secret"));
+    }
+
+    #[test]
+    fn known_account_skips_the_chooser() {
+        let c = OAuthClient::new("1-a.apps.googleusercontent.com", "s").unwrap();
+        assert!(begin(&c, None).unwrap().url.contains("prompt=consent+select_account"));
+        let again = begin(&c, Some("me@gmail.com")).unwrap().url;
+        assert!(again.contains("prompt=consent&") || again.ends_with("prompt=consent"));
+        assert!(again.contains("login_hint=me%40gmail.com"));
+        assert!(!c.is_bundled());
+    }
+
+    #[test]
+    fn empty_values_are_absent() {
+        assert_eq!(non_empty(Some("  ")), None);
+        assert_eq!(non_empty(Some(" x ")), Some("x"));
+        assert_eq!(non_empty(None), None);
     }
 
     #[test]

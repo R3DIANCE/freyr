@@ -59,7 +59,7 @@ last hour", next to total downloads.
 
 | Provider | Sign-in | Sync |
 |---|---|---|
-| Gmail | Google sign-in (your own OAuth client) **or** an app password | Gmail API + History API / IMAP |
+| Gmail | Google sign-in **or** an app password | Gmail API + History API / IMAP |
 | Outlook.com, Hotmail, Microsoft 365 | Microsoft sign-in (your own Entra app registration) | Microsoft Graph delta queries |
 | iCloud, Yahoo, AOL, Fastmail, Zoho, GMX, mail.com, Yandex | App password | IMAP + SMTP, presets built in |
 | Proton Mail | Proton Mail Bridge | IMAP + SMTP on localhost |
@@ -164,7 +164,10 @@ Zoho, GMX, mail.com and Yandex also need IMAP switched on in their web settings.
 
 ### Gmail with Google sign-in
 
-Google requires every client to use its own OAuth client:
+Official releases have Freyr's Google client built in: choose **Gmail**, pick your account
+in the browser window that opens, and allow access. There is nothing to set up.
+
+Builds from source have no client built in, so they need your own:
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and
    **enable the Gmail API**.
@@ -174,7 +177,12 @@ Google requires every client to use its own OAuth client:
 4. Import it from the setup screen, or copy it into the config folder as `client_secret*.json`.
    Alternatively set `FREYR_CLIENT_ID` / `FREYR_CLIENT_SECRET` at runtime or build time.
 
-While the consent screen is in **Testing**, Google expires refresh tokens after 7 days.
+While your consent screen is in **Testing**, Google expires refresh tokens after 7 days.
+
+Maintainers: release builds take the client from the repository secrets `FREYR_CLIENT_ID`
+and `FREYR_CLIENT_SECRET` (and `FREYR_MS_CLIENT_ID` for Microsoft). Use a **Desktop app**
+client on a consent screen that is **In production**, with the Gmail API enabled and the
+`gmail.modify` scope.
 
 ### Outlook / Microsoft 365
 

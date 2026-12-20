@@ -700,8 +700,20 @@ impl Workspace {
     pub fn choose_provider(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.setup.error = None;
         match id {
-            "google" => self.setup.page = SetupPage::Google,
-            "microsoft" => self.setup.page = SetupPage::Microsoft,
+            // With a client available, go straight to the provider's sign-in
+            // page; the card behind it shows "Waiting…" and a Cancel button.
+            "google" => {
+                self.setup.page = SetupPage::Google;
+                if self.mail.read(cx).providers.google.is_some() {
+                    self.mail.update(cx, |m, cx| m.begin_sign_in(ProviderKind::Gmail, None, cx));
+                }
+            }
+            "microsoft" => {
+                self.setup.page = SetupPage::Microsoft;
+                if self.mail.read(cx).providers.microsoft.is_some() {
+                    self.mail.update(cx, |m, cx| m.begin_sign_in(ProviderKind::Microsoft, None, cx));
+                }
+            }
             preset => {
                 if let Some(p) = mail_imap::presets::by_id(preset) {
                     self.setup.use_preset(p, cx);
@@ -782,6 +794,9 @@ impl Workspace {
         let result = self.mail.update(cx, |m, cx| {
             let dir = m.config_dir().ok_or_else(|| "This system has no configuration folder".to_string())?;
             let r = m.providers.save_microsoft_client_id(&dir, &id);
+            if r.is_ok() {
+                m.begin_sign_in(ProviderKind::Microsoft, None, cx);
+            }
             cx.notify();
             r
         });
@@ -822,6 +837,10 @@ impl Workspace {
             this.update(cx, |this, cx| {
                 this.mail.update(cx, |m, cx| {
                     m.import_client_file(&path);
+                    // Imported: continue straight to Google's sign-in page.
+                    if m.providers.google.is_some() {
+                        m.begin_sign_in(ProviderKind::Gmail, None, cx);
+                    }
                     cx.notify();
                 });
             })

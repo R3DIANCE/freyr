@@ -50,8 +50,14 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Cargo.toml is $version but tag is $GITHUB_REF_NAME"; exit 1; }
-      # No OAuth client is embedded: users bring their own (see README).
+      # Official builds embed Freyr's OAuth clients, so signing in with Google
+      # or Microsoft needs no setup. A secret that isn't set arrives empty and
+      # is ignored: that provider then falls back to the user's own client.
       - name: Build
+        env:
+          FREYR_CLIENT_ID: ${{ secrets.FREYR_CLIENT_ID }}
+          FREYR_CLIENT_SECRET: ${{ secrets.FREYR_CLIENT_SECRET }}
+          FREYR_MS_CLIENT_ID: ${{ secrets.FREYR_MS_CLIENT_ID }}
         run: cargo build --profile dist --locked -p freyr --target ${{ matrix.target }}
       - name: Package
         shell: bash
