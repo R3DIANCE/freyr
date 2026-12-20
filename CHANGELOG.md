@@ -5,6 +5,7 @@
 - **One-click Google sign-in**: official builds have Freyr's Google client built in, so choosing Gmail opens Google's sign-in page straight away, with no Google Cloud project to create. Builds from source still use your own client.
 - Choosing Gmail or Outlook now opens the browser immediately, and so do importing a Google client file and saving a Microsoft client ID. **Reopen browser** starts sign-in again if the window didn't open.
 - **Sign in again** goes straight to the account it's for, skipping Google's account chooser.
+- **Other mail server needs only your address and password**: Freyr finds the IMAP and SMTP servers itself (your domain's autoconfig, Thunderbird's provider database, DNS SRV records) and asks for them only if nothing is found. Custom domains hosted by Google Workspace or Microsoft 365 are recognised and sent to Google or Microsoft sign-in instead.
 
 ## [0.3.3] - 2026-12-20
 

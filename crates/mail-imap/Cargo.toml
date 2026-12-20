@@ -27,3 +27,10 @@ lettre = { version = "0.11.26", default-features = false, features = [
 rustls = { version = "0.23.37", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8.3"
 webpki-roots = "1.0.6"
+# Finds a domain's IMAP/SMTP servers from an email address (Thunderbird
+# autoconfig and ISPDB, PACC, DNS SRV), so "Other mail server" needs only an
+# address and a password. Blocking client over rustls + ring, like ours.
+io-pim-discovery = { version = "0.15", default-features = false, features = ["rustls-ring", "autoconfig", "pacc", "rfc6186"] }
+# Only to name its `Tls` settings type (the version io-pim-discovery uses).
+pimalaya-stream = { version = "0.4", default-features = false }
+url = "2"

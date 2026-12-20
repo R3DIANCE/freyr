@@ -289,7 +289,7 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                             div()
                                 .text_size(px(12.))
                                 .text_color(rgb(theme::muted()))
-                                .child("Freyr talks only to your mail providers and GitHub (updates, release notes, extensions, and the optional anonymous user count)."),
+                                .child("Freyr talks only to your mail providers and GitHub (updates, release notes, extensions, and the optional anonymous user count). Adding an \"Other mail server\" account also looks up its servers: your domain's autoconfig, Thunderbird's provider database and DNS."),
                         ),
                 )
                 .child(button("about-site", "Website", false).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {

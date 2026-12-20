@@ -29,6 +29,9 @@ use crate::{
     updater::{UpdateState, Updater},
 };
 
+/// How long "Other mail server" may spend finding the servers before asking.
+const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(8);
+
 actions!(
     mail,
     [
@@ -762,6 +765,10 @@ impl Workspace {
         if self.setup.connecting {
             return;
         }
+        if self.setup.needs_discovery(cx) {
+            self.discover_servers(cx);
+            return;
+        }
         let (settings, email, password) = match self.setup.settings(cx) {
             Ok(v) => v,
             Err(e) => {
@@ -787,6 +794,63 @@ impl Workspace {
         })
         .detach();
         cx.notify();
+    }
+
+    /// "Other mail server": finds the servers from the address, then connects.
+    /// Google- or Microsoft-hosted addresses go to their browser sign-in.
+    fn discover_servers(&mut self, cx: &mut Context<Self>) {
+        let email = self.setup.email.read(cx).text().trim().to_string();
+        let error = if !mail_core::is_valid_address(&email) {
+            Some("Enter your full email address")
+        } else if self.setup.password.read(cx).text().is_empty() {
+            Some("Enter your password")
+        } else {
+            None
+        };
+        if let Some(e) = error {
+            self.setup.error = Some(e.into());
+            cx.notify();
+            return;
+        }
+        self.setup.error = None;
+        self.setup.connecting = true;
+        self.setup.discovering = true;
+        cx.notify();
+        let lookup = email.clone();
+        let task = cx.background_executor().spawn(async move { mail_imap::discover(&lookup, DISCOVERY_TIMEOUT) });
+        cx.spawn(async move |this, cx| {
+            let found = task.await;
+            this.update(cx, |this, cx| {
+                this.setup.connecting = false;
+                this.setup.discovering = false;
+                let browser = |kind: ProviderKind, this: &mut Self, cx: &mut Context<Self>| {
+                    this.setup.page = if kind == ProviderKind::Gmail { SetupPage::Google } else { SetupPage::Microsoft };
+                    let mail = this.mail.read(cx);
+                    let ready = if kind == ProviderKind::Gmail { mail.providers.google.is_some() } else { mail.providers.microsoft.is_some() };
+                    if ready {
+                        let hint = Some(email.clone());
+                        this.mail.update(cx, |m, cx| m.begin_sign_in(kind, hint, cx));
+                    }
+                };
+                match found {
+                    mail_imap::Discovered::Google => browser(ProviderKind::Gmail, this, cx),
+                    mail_imap::Discovered::Microsoft => browser(ProviderKind::Microsoft, this, cx),
+                    mail_imap::Discovered::Servers(servers) => {
+                        this.setup.use_servers(&servers, &email, cx);
+                        this.connect_imap(cx);
+                    }
+                    mail_imap::Discovered::NotFound => {
+                        this.setup.advanced = true;
+                        this.setup.error = Some(
+                            "Couldn't find the server settings for this address. Enter them from your provider's help pages.".into(),
+                        );
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn save_microsoft_client_id(&mut self, cx: &mut Context<Self>) {

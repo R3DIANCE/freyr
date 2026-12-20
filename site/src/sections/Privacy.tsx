@@ -36,6 +36,10 @@ function NoTracking() {
               </p>
             </li>
           </ul>
+          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-muted">
+            Adding an account by email and password also looks up its mail servers: your domain's own setup file,
+            Thunderbird's provider database and DNS. Only the domain is looked up; your password goes only to your provider.
+          </p>
           <p className="mt-5 max-w-xl text-[13px] leading-relaxed text-placeholder">
             The ping is Freyr's only telemetry. It downloads a 1-byte file from GitHub and sends no identifiers, settings
             or mail data. Turn it off in Settings → Privacy. Development builds never send it. The live count is at the top of this page.

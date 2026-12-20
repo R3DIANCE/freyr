@@ -45,6 +45,8 @@ pub struct SetupState {
     pub ms_client_id: Entity<TextInput>,
     pub advanced: bool,
     pub connecting: bool,
+    /// Looking up the servers for "Other mail server" (part of `connecting`).
+    pub discovering: bool,
     pub error: Option<String>,
 }
 
@@ -68,6 +70,7 @@ impl SetupState {
             ms_client_id: input(cx, "00000000-0000-0000-0000-000000000000"),
             advanced: false,
             connecting: false,
+            discovering: false,
             error: None,
         }
     }
@@ -75,7 +78,8 @@ impl SetupState {
     /// Fills the server fields from a preset.
     pub fn use_preset(&mut self, preset: &'static Preset, cx: &mut Context<Workspace>) {
         self.preset = preset;
-        self.advanced = preset.is_custom();
+        // Hidden even for "Other mail server": Connect finds the servers.
+        self.advanced = false;
         self.error = None;
         let set = |e: &Entity<TextInput>, v: String, cx: &mut Context<Workspace>| e.update(cx, |i, cx| i.set_text(v, cx));
         let port = |p: u16| if p == 0 { String::new() } else { p.to_string() };
@@ -122,10 +126,29 @@ impl SetupState {
         Ok((settings, email, password))
     }
 
+    /// "Other mail server" with no servers typed in: Connect looks them up first.
+    pub fn needs_discovery(&self, cx: &Context<Workspace>) -> bool {
+        let empty = |e: &Entity<TextInput>| e.read(cx).text().trim().is_empty();
+        self.preset.is_custom() && empty(&self.imap_host) && empty(&self.smtp_host)
+    }
+
+    /// Fills the server fields with discovered settings.
+    pub fn use_servers(&mut self, s: &ServerSettings, email: &str, cx: &mut Context<Workspace>) {
+        let set = |e: &Entity<TextInput>, v: String, cx: &mut Context<Workspace>| e.update(cx, |i, cx| i.set_text(v, cx));
+        set(&self.imap_host, s.imap.host.clone(), cx);
+        set(&self.imap_port, s.imap.port.to_string(), cx);
+        set(&self.smtp_host, s.smtp.host.clone(), cx);
+        set(&self.smtp_port, s.smtp.port.to_string(), cx);
+        set(&self.username, if s.username == email { String::new() } else { s.username.clone() }, cx);
+        self.imap_security = s.imap.security;
+        self.smtp_security = s.smtp.security;
+    }
+
     pub fn reset(&mut self, cx: &mut Context<Workspace>) {
         self.page = SetupPage::Pick;
         self.open = false;
         self.connecting = false;
+        self.discovering = false;
         self.error = None;
         self.password.update(cx, |p, cx| p.set_text("", cx));
     }
@@ -284,7 +307,7 @@ pub fn picker(ws: &Workspace, cx: &Context<Workspace>) -> AnyElement {
         tiles.push(Tile {
             id: p.id,
             name: if p.is_custom() { "Other mail server" } else { p.name },
-            caption: if p.is_custom() { "IMAP + SMTP" } else { "App password" },
+            caption: if p.is_custom() { "Email + password" } else { "App password" },
         });
     }
 
@@ -599,7 +622,11 @@ pub fn imap_form(ws: &Workspace, window: &Window, cx: &Context<Workspace>) -> An
                 .items_center()
                 .gap_2()
                 .child(icon(icons::REFRESH, 14., theme::accent()))
-                .child(div().text_color(rgb(theme::muted())).child("Checking your sign-in…"))
+                .child(div().text_color(rgb(theme::muted())).child(if s.discovering {
+                    "Finding your mail servers…"
+                } else {
+                    "Checking your sign-in…"
+                }))
                 .into_any_element()
         } else {
             button("imap-connect", "Connect", true)

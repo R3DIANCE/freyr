@@ -19,6 +19,7 @@
 //! Everything blocks; call it from a background executor.
 
 mod backend;
+pub mod discover;
 mod folders;
 pub mod ids;
 mod net;
@@ -29,4 +30,5 @@ mod sync;
 pub mod utf7;
 
 pub use backend::{validate_settings, ImapBackend};
+pub use discover::{discover, Discovered};
 pub use presets::{Preset, PresetEndpoint};

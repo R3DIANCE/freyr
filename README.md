@@ -28,12 +28,13 @@ macOS Gatekeeper may ask you to confirm the first launch (macOS: right-click →
 ## Telemetry
 
 Freyr has no analytics, no crash reporting, no tracking, no profiles and no Freyr account.
-It connects to exactly two places:
+It connects to exactly these places:
 
 | Where | Why |
 |---|---|
 | **Your mail providers** | Sign-in (Google, Microsoft), sync, send and search your own mail |
 | **GitHub** | Update checks, release notes, the extension catalog, signed update downloads, and the anonymous user count below |
+| **Server lookup** (only when you add an "Other mail server" account without typing its servers) | Your domain's own autoconfig file, Thunderbird's provider database (autoconfig.thunderbird.net) and DNS. DNS uses your system's resolver, or Cloudflare's encrypted DNS when that can't be reached. Only the domain is looked up; your password is never sent here |
 
 **The only telemetry is an anonymous user count.** At most once per clock hour, a running
 copy downloads a 1-byte file (`heartbeat`) from the hidden `stats` pre-release. It sends

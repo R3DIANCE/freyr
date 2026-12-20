@@ -210,7 +210,7 @@ static PRESETS: &[Preset] = &[
         imap: PresetEndpoint::tls("", 993),
         smtp: PresetEndpoint::starttls("", 587),
         app_password_url: None,
-        help: "Enter the IMAP and SMTP servers from your provider's help pages; use an app password if your provider offers them.",
+        help: "Enter your email address and password, and Freyr finds your mail servers. Use an app password if your provider offers them.",
         saves_sent: false,
     },
 ];
@@ -264,7 +264,7 @@ pub fn saves_sent_for_host(host: &str) -> bool {
         })
 }
 
-fn domain_of(email: &str) -> Option<String> {
+pub(crate) fn domain_of(email: &str) -> Option<String> {
     let (_, domain) = email.trim().rsplit_once('@')?;
     let domain = domain.trim_end_matches('.').to_ascii_lowercase();
     (!domain.is_empty()).then_some(domain)
