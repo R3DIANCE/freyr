@@ -74,16 +74,27 @@ jobs:
           let prev = {};
           try { prev = JSON.parse(readFileSync("prev.json", "utf8") || "{}"); } catch {}
           const now = Date.now();
-          const series = (Array.isArray(prev.series) ? prev.series : [])
-            .filter((p) => Number.isFinite(p.total) && now - Date.parse(p.t) < KEEP);
-          series.push({ t: new Date(now).toISOString(), total });
+          // One snapshot per UTC clock hour (the latest run in it). Each running
+          // copy pings once per clock hour, a few minutes after it starts, so
+          // two runs in the same hour (a manual run, a late cron) differ by ~0
+          // and would show "nobody" until the next run.
+          const hourOf = (t) => Math.floor(Date.parse(t) / HOUR);
+          const series = [];
+          for (const p of [
+            ...(Array.isArray(prev.series) ? prev.series : [])
+              .filter((p) => Number.isFinite(p.total) && now - Date.parse(p.t) < KEEP),
+            { t: new Date(now).toISOString(), total },
+          ]) {
+            if (series.length && hourOf(series.at(-1).t) === hourOf(p.t)) series[series.length - 1] = p;
+            else series.push(p);
+          }
 
-          // Pings between consecutive snapshots, spread evenly over the hours
-          // between them, so a skipped run doesn't lose or double data.
+          // Pings between consecutive snapshots, spread evenly over the clock
+          // hours between them, so a skipped run doesn't lose or double data.
           const hourly = [];
           for (let i = 1; i < series.length; i++) {
             const a = series[i - 1], b = series[i];
-            const hours = Math.max(1, Math.round((Date.parse(b.t) - Date.parse(a.t)) / HOUR));
+            const hours = Math.max(1, hourOf(b.t) - hourOf(a.t));
             const per = Math.max(0, b.total - a.total) / hours;
             for (let h = hours - 1; h >= 0; h--) {
               hourly.push({ t: new Date(Date.parse(b.t) - h * HOUR).toISOString(), active: Math.round(per) });
