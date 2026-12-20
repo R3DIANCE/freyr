@@ -48,6 +48,11 @@ last hour", next to total downloads.
 - It's only compiled into release builds: `cargo run`, debug, demo and test builds never
   send it, so working on Freyr doesn't inflate the count. Your own release builds count
   like any other copy.
+- The number is an estimate, not proof. Because the counter is a public file, anyone could
+  inflate it by downloading the file repeatedly, and no client-side check can stop that in
+  open-source software. The workflow therefore caps each hour: never more than the number of
+  installs (archive downloads), and at most twice the previous hour plus 20. The uncapped
+  value is kept in `stats.json` as `raw`.
 - Code: [`crates/app/src/stats.rs`](crates/app/src/stats.rs).
 
 ## Providers

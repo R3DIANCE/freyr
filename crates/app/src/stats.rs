@@ -7,6 +7,12 @@
 //! Freyr in the last hour" number on the website. It can be turned off in
 //! Settings, and it never runs in debug, demo or test builds, so working on
 //! Freyr doesn't inflate the count.
+//!
+//! The counter is public, so anyone can inflate it with plain HTTP requests and
+//! nothing in this file could prevent that. The defence is in the aggregator
+//! (.github/workflows/stats.yml), which caps each hour by installs and by
+//! growth over the previous hour. This module sends nothing and only reads (and
+//! discards) at most 1 KiB, so there is nothing here to exploit.
 
 use std::{
     path::{Path, PathBuf},
