@@ -194,7 +194,21 @@ impl MessageSummary {
 pub struct MessageBody {
     /// Plain text. HTML-only messages are converted to text; nothing remote is loaded.
     pub text: String,
+    /// Names of attachments that aren't shown as images.
     pub attachments: Vec<String>,
+    /// Images carried inside the message (inline or attached), safe to show.
+    pub images: Vec<BodyImage>,
+    /// Remote images referenced by the HTML. Never fetched unless the user asks.
+    pub remote_images: Vec<String>,
+}
+
+/// An image part of a message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BodyImage {
+    pub name: String,
+    /// e.g. "png", "jpeg", "gif", "webp".
+    pub format: String,
+    pub data: std::sync::Arc<[u8]>,
 }
 
 /// A message to send or to save as a draft.

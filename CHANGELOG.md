@@ -5,6 +5,12 @@
 - **App icon**: the Freyr logo is now embedded in the Windows app, so it shows in the taskbar, the window and Explorer. The tray icon uses the same design.
 - **Anonymous user count**: at most once an hour Freyr downloads a 1-byte file from GitHub so the website can show how many people use it. It sends no identifiers or data, it's Freyr's only telemetry, and you can turn it off in Settings → Privacy.
 - About in Settings lists every place Freyr connects to.
+- **Resizable panes**: drag the edge of the sidebar or the message list to resize it. Freyr remembers the widths, and double-clicking an edge restores the default.
+- **Selectable mail**: select message text with the mouse (double-click selects a word, triple-click a paragraph, Shift+click extends) and copy with Ctrl/Cmd+C. Ctrl/Cmd+A selects the whole message.
+- **Links** in messages are detected and clickable (web addresses, www. links and email addresses).
+- **Images**: attached and inline images show in the message. Remote images stay blocked until you click **Show images**, because loading them tells the sender you opened the message.
+- **Right-to-left text**: Hebrew and Arabic paragraphs are right-aligned, and their punctuation sits on the correct side.
+- Simpler account switcher menu.
 
 ## [0.3.1] - 2026-12-20
 

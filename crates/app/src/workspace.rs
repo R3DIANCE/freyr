@@ -4,7 +4,8 @@
 use std::{sync::mpsc, time::Duration};
 
 use gpui::{
-    actions, div, prelude::*, px, rgb, App, Context, Entity, FocusHandle, Focusable, KeyBinding,
+    actions, div, prelude::*, px, rgb, App, Context, CursorStyle, Entity, FocusHandle, Focusable, KeyBinding,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     PathPromptOptions, ScrollHandle, Subscription, Task, Window,
 };
 use mail_core::{Mailbox, ProviderKind};
@@ -12,7 +13,8 @@ use mail_core::{Mailbox, ProviderKind};
 use crate::{
     components::{
         composer::{self, ComposeInit, Composer, ComposerEvent},
-        changelog, extensions as market, message_list, reader, settings, sidebar, status_bar,
+        changelog, extensions as market, message_list,
+        reader_body::{self, ReaderBody}, reader, settings, sidebar, status_bar,
         text_input::{self, InputEvent, TextInput},
         setup::{SetupPage, SetupState},
         titlebar, ui, welcome,
@@ -58,6 +60,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(sec!("q"), Quit, None),
         KeyBinding::new(sec!(","), OpenSettings, Some("Mail")),
         KeyBinding::new(sec!("shift-x"), OpenExtensions, Some("Mail")),
+        KeyBinding::new(sec!("c"), reader_body::CopySelection, Some("ReaderBody")),
+        KeyBinding::new(sec!("a"), reader_body::SelectAllText, Some("ReaderBody")),
         KeyBinding::new("escape", Cancel, Some("Mail")),
         KeyBinding::new("down", SelectNext, Some("Mail")),
         KeyBinding::new("up", SelectPrev, Some("Mail")),
@@ -140,6 +144,11 @@ pub struct Workspace {
     pub market: Market,
     pub privacy: Privacy,
     pub updater: Entity<Updater>,
+    pub reader_body: Entity<ReaderBody>,
+    /// Current pane widths, and which divider is being dragged.
+    pub sidebar_w: f32,
+    pub list_w: f32,
+    resizing: Option<Pane>,
     tray: Option<Tray>,
     /// Another launch asked this instance to come to the front.
     show_requests: Option<mpsc::Receiver<()>>,
@@ -170,6 +179,13 @@ impl Workspace {
         let tray = Tray::new();
         let staging = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr").join("updates");
         let auto_update = mail.read(cx).settings().auto_update;
+        let (sidebar_w, list_w) = {
+            let s = mail.read(cx).settings();
+            (
+                ui::pane_width(s.sidebar_width.unwrap_or(ui::SIDEBAR_W), ui::SIDEBAR_RANGE, f32::MAX),
+                ui::pane_width(s.list_width.unwrap_or(ui::LIST_W), ui::LIST_RANGE, f32::MAX),
+            )
+        };
         let updater = cx.new(|cx| Updater::new(staging, auto_update, cx));
         let subs = vec![
             cx.observe(&updater, |_, _, cx| cx.notify()),
@@ -238,6 +254,10 @@ impl Workspace {
             market: Market::default(),
             privacy: Privacy::default(),
             updater,
+            reader_body: cx.new(ReaderBody::new),
+            sidebar_w,
+            list_w,
+            resizing: None,
             tray,
             show_requests,
             _desktop_poll: None,
@@ -256,6 +276,22 @@ impl Workspace {
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_ACCOUNT_MENU").is_ok() {
             this.account_menu = true;
+        }
+        // FREYR_MESSAGE=<n> opens the nth sample; FREYR_SELECT=1 selects some text in it.
+        #[cfg(feature = "demo")]
+        if let Some(n) = std::env::var("FREYR_MESSAGE").ok().and_then(|v| v.parse::<usize>().ok()) {
+            let id = format!("demo{n:02}");
+            this.mail.update(cx, |m, cx| m.select(&id, cx));
+            if std::env::var("FREYR_SELECT").is_ok() {
+                let body = this.mail.read(cx).body(&id).and_then(|b| match b {
+                    BodyState::Ready(b) => Some(b.clone()),
+                    _ => None,
+                });
+                this.reader_body.update(cx, |v, cx| {
+                    v.sync(body, cx);
+                    v.select_for_demo(1, 4..40, cx);
+                });
+            }
         }
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_CHANGELOG").is_ok() {
@@ -799,6 +835,15 @@ impl Render for Workspace {
             self.setup.reset(cx);
         }
         self.accounts_seen = count;
+        // Keep the selectable body view on the open message.
+        let body = {
+            let mail = self.mail.read(cx);
+            mail.selected_message().and_then(|m| match mail.body(&m.id) {
+                Some(BodyState::Ready(b)) => Some(b.clone()),
+                _ => None,
+            })
+        };
+        self.reader_body.update(cx, |view, cx| view.sync(body, cx));
         let mail = self.mail.read(cx);
         let ready = (!mail.accounts.is_empty() || mail.setup_skipped()) && !self.setup.open;
 
@@ -852,7 +897,7 @@ impl Render for Workspace {
                     .h_full()
                     .flex()
                     .flex_col()
-                    .child(titlebar::render(mail, self.privacy_covered(cx), window, cx))
+                    .child(titlebar::render(mail, self.list_w, self.privacy_covered(cx), window, cx))
                     .child(
                         div()
                             .flex_1()
@@ -860,15 +905,113 @@ impl Render for Workspace {
                             .flex()
                             .relative()
                             .child(message_list::render(self, mail, window, cx))
-                            .child(reader::render(mail, cx))
+                            .child(reader::render(mail, &self.reader_body, cx))
                             .when(self.privacy_covered(cx), |d| d.child(privacy_blur::render(self, cx))),
                     )
                     .child(status_bar::render(mail, self.composer.is_some(), cx)),
             )
+            // Dividers: the sidebar's spans the full height; the list's starts below
+            // the title bar, which is a window drag area.
+            .child(self.resize_handle(Pane::Sidebar, self.sidebar_w, 0., cx))
+            .child(self.resize_handle(Pane::List, self.sidebar_w + self.list_w, ui::TITLEBAR_H, cx))
+            .when(self.resizing.is_some(), |d| d.cursor(CursorStyle::ResizeLeftRight))
+            .on_mouse_move(cx.listener(Self::on_resize_move))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, cx| this.finish_resize(cx)))
             .children(self.composer.clone())
             .when(self.settings_open, |d| d.child(settings::render(self, mail, cx)))
             .when(self.changelog_open, |d| d.child(changelog::render(self, cx)))
             .when(self.market.open, |d| d.child(market::render(self, cx)))
             .into_any_element()
+    }
+}
+
+/// A draggable divider between panes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pane {
+    Sidebar,
+    List,
+}
+
+impl Workspace {
+    /// A 6px hit strip centred on the divider at `x`; shows an accent line on
+    /// hover and while dragging. Double-click restores the default width.
+    fn resize_handle(&self, pane: Pane, x: f32, top: f32, cx: &Context<Self>) -> impl IntoElement {
+        let (id, group) = match pane {
+            Pane::Sidebar => ("resize-sidebar", "resize-sidebar-group"),
+            Pane::List => ("resize-list", "resize-list-group"),
+        };
+        let active = self.resizing == Some(pane);
+        div()
+            .id(id)
+            .group(group)
+            .absolute()
+            .top(px(top))
+            .bottom(px(ui::STATUSBAR_H))
+            .left(px(x - 3.))
+            .w(px(6.))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(px(2.))
+                    .w(px(2.))
+                    .when(active, |d| d.bg(rgb(theme::accent())))
+                    .group_hover(group, |s| s.bg(rgb(theme::border_focused()))),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    if e.click_count >= 2 {
+                        match pane {
+                            Pane::Sidebar => this.sidebar_w = ui::SIDEBAR_W,
+                            Pane::List => this.list_w = ui::LIST_W,
+                        }
+                        this.resizing = Some(pane);
+                        this.finish_resize(cx);
+                    } else {
+                        this.resizing = Some(pane);
+                    }
+                    cx.notify();
+                }),
+            )
+    }
+
+    fn on_resize_move(&mut self, e: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.resizing else { return };
+        if e.pressed_button != Some(MouseButton::Left) {
+            // The button was released outside the window.
+            self.finish_resize(cx);
+            return;
+        }
+        let x = f32::from(e.position.x);
+        let win = f32::from(window.viewport_size().width);
+        match pane {
+            Pane::Sidebar => {
+                self.sidebar_w = ui::pane_width(x, ui::SIDEBAR_RANGE, win - self.list_w - ui::READER_MIN);
+            }
+            Pane::List => {
+                self.list_w = ui::pane_width(x - self.sidebar_w, ui::LIST_RANGE, win - self.sidebar_w - ui::READER_MIN);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ends a drag and remembers the widths.
+    fn finish_resize(&mut self, cx: &mut Context<Self>) {
+        if self.resizing.take().is_none() {
+            return;
+        }
+        let (sidebar, list) = (self.sidebar_w, self.list_w);
+        self.set_setting(
+            |s| {
+                s.sidebar_width = (sidebar != ui::SIDEBAR_W).then_some(sidebar);
+                s.list_width = (list != ui::LIST_W).then_some(list);
+            },
+            cx,
+        );
+        cx.notify();
     }
 }

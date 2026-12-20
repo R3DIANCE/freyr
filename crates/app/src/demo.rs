@@ -4,7 +4,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use gpui::Context;
-use mail_core::{labels, Account, Label, Mailbox, MessageBody, MessageSummary};
+use mail_core::{labels, Account, BodyImage, Label, Mailbox, MessageBody, MessageSummary};
 
 use super::{AccountState, BodyState, Mail, SignIn, Status, StatusKind};
 use crate::theme;
@@ -67,7 +67,7 @@ const SAMPLES: &[Sample] = &[
         snippet: "Uploaded the album. The sunset ones came out great!",
         minutes_ago: 60 * 50,
         labels: &[labels::INBOX, labels::STARRED, "Label_personal"],
-        body: "Uploaded the album. The sunset ones came out great!\n\nSam",
+        body: "Uploaded the album: https://photos.example.com/albums/lisbon-weekend\n\nThe sunset ones came out great! Full-size copies are on www.example.com/sam if you want prints.\n\nשלום! התמונות מסוף השבוע מצורפות. תגיד לי מה אתה חושב.\n\nSam",
     },
     Sample {
         from: ("Open Source Weekly", "news@example.com"),
@@ -131,7 +131,22 @@ impl Mail {
                 id,
                 BodyState::Ready(Arc::new(MessageBody {
                     text: s.body.into(),
-                    attachments: Vec::new(),
+                    // The photo message shows images: one attached, one remote.
+                    images: if s.subject.starts_with("Photos") {
+                        vec![BodyImage {
+                            name: "sunset.jpg".into(),
+                            format: "jpeg".into(),
+                            data: include_bytes!("../assets/demo/sunset.jpg").as_slice().into(),
+                        }]
+                    } else {
+                        Vec::new()
+                    },
+                    remote_images: if s.subject.starts_with("Photos") {
+                        vec!["https://r3diance.github.io/freyr/og-image.png".into()]
+                    } else {
+                        Vec::new()
+                    },
+                    ..Default::default()
                 })),
             );
         }

@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// `hidden`: Privacy Blur is covering mail, so the subject is withheld too.
-pub fn render(mail: &Mail, hidden: bool, window: &Window, cx: &Context<Workspace>) -> AnyElement {
+pub fn render(mail: &Mail, list_w: f32, hidden: bool, window: &Window, cx: &Context<Workspace>) -> AnyElement {
     let count = mail.visible().len();
     let selected = mail.selected_message();
     let title = match &mail.mailbox {
@@ -25,7 +25,7 @@ pub fn render(mail: &Mail, hidden: bool, window: &Window, cx: &Context<Workspace
     };
 
     let list_part = div()
-        .w(px(ui::LIST_W))
+        .w(px(list_w))
         .flex_none()
         .h_full()
         .flex()

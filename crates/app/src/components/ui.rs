@@ -13,6 +13,15 @@ pub const TITLEBAR_H: f32 = 32.;
 pub const STATUSBAR_H: f32 = 36.;
 pub const SIDEBAR_W: f32 = 256.;
 pub const LIST_W: f32 = 360.;
+/// Drag limits for the resizable panes; the reader always keeps `READER_MIN`.
+pub const SIDEBAR_RANGE: (f32, f32) = (200., 420.);
+pub const LIST_RANGE: (f32, f32) = (280., 640.);
+pub const READER_MIN: f32 = 360.;
+
+/// Clamps a pane width to `range`, never past `room` (but never below the minimum).
+pub fn pane_width(w: f32, range: (f32, f32), room: f32) -> f32 {
+    w.min(range.1.min(room)).max(range.0)
+}
 
 /// Primary = accent fill; secondary = Delta's outlined ghost element.
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, primary: bool) -> Stateful<Div> {

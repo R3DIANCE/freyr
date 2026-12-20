@@ -128,7 +128,7 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
     });
 
     div()
-        .w(px(ui::SIDEBAR_W))
+        .w(px(ws.sidebar_w))
         .flex_none()
         .h_full()
         .flex()

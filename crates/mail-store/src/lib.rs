@@ -78,6 +78,9 @@ pub struct Settings {
     /// Count this copy in the public "people using Freyr" number: one
     /// anonymous request per hour, nothing else (the app's only telemetry).
     pub usage_ping: bool,
+    /// Widths the user dragged the sidebar and message list to (None: default).
+    pub sidebar_width: Option<f32>,
+    pub list_width: Option<f32>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -117,6 +120,8 @@ impl Default for Settings {
             auto_update: true,
             extensions: Extensions::default(),
             usage_ping: true,
+            sidebar_width: None,
+            list_width: None,
         }
     }
 }

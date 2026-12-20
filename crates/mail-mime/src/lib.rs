@@ -8,12 +8,76 @@ use base64::{
     Engine,
 };
 use mail_builder::MessageBuilder;
-use mail_core::{sanitize_display, MessageBody, OutgoingMessage};
+use mail_core::{sanitize_display, BodyImage, MessageBody, OutgoingMessage};
 use mail_parser::{HeaderValue, MessageParser, MimeHeaders};
 
 use mail_core::{MailError, MailResult as Result};
 
 const MAX_TEXT_CHARS: usize = 200_000;
+const MAX_IMAGES: usize = 24;
+const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+const MAX_REMOTE_IMAGES: usize = 40;
+
+/// Image formats the reader can draw.
+fn image_format(subtype: &str) -> Option<&'static str> {
+    match subtype.to_ascii_lowercase().as_str() {
+        "png" => Some("png"),
+        "jpeg" | "jpg" | "pjpeg" => Some("jpeg"),
+        "gif" => Some("gif"),
+        "webp" => Some("webp"),
+        "bmp" => Some("bmp"),
+        _ => None,
+    }
+}
+
+/// The value of attribute `name` inside one HTML tag (quoted or bare).
+fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let lower = tag.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(i) = lower[from..].find(name) {
+        let at = from + i;
+        from = at + name.len();
+        let before_ok = at == 0 || !lower.as_bytes()[at - 1].is_ascii_alphanumeric() && lower.as_bytes()[at - 1] != b'-';
+        let rest = lower[from..].trim_start();
+        if !before_ok || !rest.starts_with('=') {
+            continue;
+        }
+        let start = tag.len() - rest.len() + 1;
+        let value = tag[start..].trim_start();
+        let offset = tag.len() - value.len();
+        return match value.chars().next()? {
+            q @ ('"' | '\'') => value[1..].find(q).map(|end| &tag[offset + 1..offset + 1 + end]),
+            _ => Some(&tag[offset..offset + value.find(|c: char| c.is_whitespace() || c == '>').unwrap_or(value.len())]),
+        };
+    }
+    None
+}
+
+/// Remote `<img src>` URLs in an HTML body, minus obvious 1x1 tracking pixels.
+fn remote_images(html: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let lower = html.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(i) = lower[from..].find("<img") {
+        let start = from + i;
+        let end = lower[start..].find('>').map_or(lower.len(), |e| start + e + 1);
+        from = end;
+        let tag = &html[start..end];
+        let Some(src) = attr(tag, "src") else { continue };
+        let src = src.trim().replace("&amp;", "&");
+        let is_pixel = |a: &str| attr(tag, a).is_some_and(|v| v.trim().trim_end_matches("px") == "1" || v.trim() == "0");
+        if !(src.starts_with("https://") || src.starts_with("http://")) || (is_pixel("width") && is_pixel("height")) {
+            continue;
+        }
+        if src.len() <= 2048 && !out.contains(&src) {
+            out.push(src);
+            if out.len() >= MAX_REMOTE_IMAGES {
+                break;
+            }
+        }
+    }
+    out
+}
 
 /// Gmail emits base64url, sometimes padded: accept both.
 const B64URL: GeneralPurpose = GeneralPurpose::new(
@@ -112,17 +176,33 @@ pub fn parse_body(raw: &[u8]) -> Result<MessageBody> {
         .ok_or_else(|| MailError::Parse("unreadable message".into()))?;
     // body_text converts text/html parts to text when no text/plain exists.
     let text = msg.body_text(0).map(|t| t.into_owned()).unwrap_or_default();
-    let attachments = msg
-        .attachments()
-        .map(|part| {
-            part.attachment_name()
-                .map(sanitize_display)
-                .unwrap_or_else(|| "attachment".to_string())
-        })
-        .collect();
+    let mut attachments = Vec::new();
+    let mut images = Vec::new();
+    for part in msg.attachments() {
+        let name = part.attachment_name().map(sanitize_display);
+        let format = part
+            .content_type()
+            .filter(|ct| ct.ctype().eq_ignore_ascii_case("image"))
+            .and_then(|ct| ct.subtype())
+            .and_then(image_format);
+        let data = part.contents();
+        match format {
+            Some(format) if images.len() < MAX_IMAGES && !data.is_empty() && data.len() <= MAX_IMAGE_BYTES => {
+                images.push(BodyImage {
+                    name: name.unwrap_or_else(|| format!("image.{format}")),
+                    format: format.to_string(),
+                    data: data.into(),
+                });
+            }
+            _ => attachments.push(name.unwrap_or_else(|| "attachment".to_string())),
+        }
+    }
+    let remote_images = msg.body_html(0).map(|h| remote_images(&h)).unwrap_or_default();
     Ok(MessageBody {
         text: tidy_text(&text),
         attachments,
+        images,
+        remote_images,
     })
 }
 
@@ -202,6 +282,47 @@ mod tests {
         let body = parse_body(raw).unwrap();
         assert!(body.text.contains("Hello"));
         assert!(!body.text.contains("tracker"));
+        assert_eq!(body.remote_images, ["https://tracker.example/x.png"]);
+    }
+
+    #[test]
+    fn finds_remote_images_but_skips_pixels() {
+        let html = r#"<IMG alt=x SRC='https://a.example/1.png?a=1&amp;b=2'><img src="https://t.example/p.gif" width="1" height="1">
+            <img data-src="https://no.example/x.png" src="cid:logo"><img src=http://b.example/2.jpg>"#;
+        assert_eq!(remote_images(html), ["https://a.example/1.png?a=1&b=2", "http://b.example/2.jpg"]);
+    }
+
+    #[test]
+    fn inline_images_are_extracted() {
+        let raw = [
+            "MIME-Version: 1.0",
+            "Content-Type: multipart/mixed; boundary=b",
+            "",
+            "--b",
+            "Content-Type: text/plain",
+            "",
+            "See photo",
+            "--b",
+            "Content-Type: image/png; name=\"dot.png\"",
+            "Content-Disposition: attachment; filename=\"dot.png\"",
+            "Content-Transfer-Encoding: base64",
+            "",
+            "iVBORw0KGgo=",
+            "--b",
+            "Content-Type: application/pdf; name=\"a.pdf\"",
+            "Content-Disposition: attachment; filename=\"a.pdf\"",
+            "",
+            "%PDF",
+            "--b--",
+            "",
+        ]
+        .join("\r\n");
+        let body = parse_body(raw.as_bytes()).unwrap();
+        assert_eq!(body.images.len(), 1);
+        assert_eq!(body.images[0].name, "dot.png");
+        assert_eq!(body.images[0].format, "png");
+        assert_eq!(&body.images[0].data[..4], b"\x89PNG");
+        assert_eq!(body.attachments, ["a.pdf"]);
     }
 
     #[test]

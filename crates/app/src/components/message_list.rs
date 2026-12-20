@@ -4,7 +4,7 @@ use gpui::{div, prelude::*, px, rgb, AnyElement, ClickEvent, Context, Focusable,
 use mail_core::{labels, Mailbox};
 
 use crate::{
-    components::ui::{self, avatar, empty_state, kbd, label_chip},
+    components::ui::{avatar, empty_state, kbd, label_chip},
     icons::{self, icon},
     mail::Mail,
     theme, util,
@@ -141,7 +141,7 @@ pub fn render(ws: &Workspace, mail: &Mail, window: &Window, cx: &Context<Workspa
     let is_empty = visible.is_empty();
 
     div()
-        .w(px(ui::LIST_W))
+        .w(px(ws.list_w))
         .flex_none()
         .h_full()
         .flex()
