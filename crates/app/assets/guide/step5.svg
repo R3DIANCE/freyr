@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 480 260" font-family="IBM Plex Sans, Segoe UI, sans-serif">
+  <rect width="480" height="260" rx="10" fill="#15181C"/>
+  <rect x="0.5" y="0.5" width="479" height="259" rx="10" fill="none" stroke="#30343A"/>
+  <circle cx="16" cy="15" r="3.5" fill="#D07277"/><circle cx="28" cy="15" r="3.5" fill="#DEC184"/><circle cx="40" cy="15" r="3.5" fill="#7BD979"/>
+  <rect x="56" y="7" width="300" height="16" rx="8" fill="#22262B"/>
+  <text x="66" y="18.5" font-size="8.5" fill="#878D96">Downloads › client_secret_….json</text>
+  <line x1="0" y1="30" x2="480" y2="30" stroke="#25292E"/>
+  <rect x="0" y="30" width="96" height="230" fill="#191C20"/>
+  <rect x="12" y="44" width="64" height="6" rx="3" fill="#30343A"/>
+  <rect x="12" y="60" width="52" height="6" rx="3" fill="#30343A"/>
+  <rect x="12" y="76" width="58" height="6" rx="3" fill="#30343A"/>
+  <rect x="12" y="92" width="44" height="6" rx="3" fill="#30343A"/>  <rect x="122" y="70" width="70" height="88" rx="6" fill="#22262B" stroke="#30343A"/>
+  <path d="M172 70 L192 90 L172 90 Z" fill="#30343A"/>
+  <text x="157" y="122" font-size="11" font-weight="600" fill="#DEC184" text-anchor="middle">{ }</text>
+  <text x="157" y="178" font-size="8" fill="#ADB1B7" text-anchor="middle">client_secret_….json</text>
+  <path d="M212 114 L262 114" stroke="#74ADE8" stroke-width="2" stroke-dasharray="4 3"/>
+  <path d="M262 108 L272 114 L262 120 Z" fill="#74ADE8"/>
+  <rect x="284" y="56" width="176" height="128" rx="8" fill="#131519" stroke="#30343A"/>
+  <line x1="284" y1="74" x2="460" y2="74" stroke="#25292E"/>
+  <text x="294" y="68" font-size="8" fill="#878D96">Mail</text>
+  <text x="296" y="96" font-size="9.5" font-weight="600" fill="#DEE0E2">Import your client</text>
+  <rect x="292" y="108" width="118" height="30" rx="5" fill="none" stroke="#74ADE8" stroke-width="2" stroke-dasharray="3 2"/>
+  <rect x="296" y="112" width="110" height="22" rx="4" fill="#74ADE8"/>
+  <text x="351" y="126.5" font-size="9" font-weight="600" fill="#131519" text-anchor="middle">Choose file…</text>
+  <rect x="296" y="150" width="140" height="6" rx="3" fill="#25292E"/>
+  <rect x="296" y="162" width="110" height="6" rx="3" fill="#25292E"/>
+  <text x="122" y="224" font-size="8.5" fill="#878D96">The file stays on this computer. Only Google sees your sign-in.</text>
+  <path d="M0 0 L0 16 L4.5 12 L7.5 19 L10 18 L7 11 L12.5 11 Z" fill="#FCFCF9" stroke="#131519" stroke-width="1" transform="translate(380 128)"/>
+</svg>
+

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 480 260" font-family="IBM Plex Sans, Segoe UI, sans-serif">
+  <rect width="480" height="260" rx="10" fill="#15181C"/>
+  <rect x="0.5" y="0.5" width="479" height="259" rx="10" fill="none" stroke="#30343A"/>
+  <circle cx="16" cy="15" r="3.5" fill="#D07277"/><circle cx="28" cy="15" r="3.5" fill="#DEC184"/><circle cx="40" cy="15" r="3.5" fill="#7BD979"/>
+  <rect x="56" y="7" width="300" height="16" rx="8" fill="#22262B"/>
+  <text x="66" y="18.5" font-size="8.5" fill="#878D96">console.cloud.google.com/auth/clients/create</text>
+  <line x1="0" y1="30" x2="480" y2="30" stroke="#25292E"/>
+  <rect x="0" y="30" width="96" height="230" fill="#191C20"/>
+  <rect x="12" y="44" width="64" height="6" rx="3" fill="#30343A"/>
+  <rect x="12" y="60" width="52" height="6" rx="3" fill="#30343A"/>
+  <rect x="12" y="76" width="58" height="6" rx="3" fill="#30343A"/>
+  <rect x="12" y="92" width="44" height="6" rx="3" fill="#30343A"/>  <text x="116" y="52" font-size="12" font-weight="600" fill="#DEE0E2">Create OAuth client ID</text>
+  <text x="116" y="72" font-size="8.5" fill="#878D96">Application type *</text>
+  <rect x="112" y="76" width="168" height="30" rx="5" fill="none" stroke="#74ADE8" stroke-width="2" stroke-dasharray="3 2"/>
+  <rect x="116" y="80" width="160" height="22" rx="4" fill="#1A1D21" stroke="#74ADE8"/>
+  <text x="124" y="94.5" font-size="9.5" fill="#DEE0E2">Desktop app</text>
+  <text x="266" y="94.5" font-size="9" fill="#878D96" text-anchor="end">▾</text>
+  <rect x="116" y="116" width="52" height="18" rx="4" fill="#74ADE8"/>
+  <text x="142" y="128" font-size="8.5" font-weight="600" fill="#131519" text-anchor="middle">CREATE</text>
+  <rect x="250" y="140" width="210" height="104" rx="8" fill="#1A1D21" stroke="#30343A"/>
+  <text x="264" y="162" font-size="10.5" font-weight="600" fill="#DEE0E2">OAuth client created</text>
+  <rect x="264" y="172" width="180" height="6" rx="3" fill="#25292E"/>
+  <rect x="264" y="184" width="140" height="6" rx="3" fill="#25292E"/>
+  <rect x="260" y="202" width="104" height="30" rx="5" fill="none" stroke="#74ADE8" stroke-width="2" stroke-dasharray="3 2"/>
+  <text x="270" y="221" font-size="9" font-weight="600" fill="#74ADE8">↓ DOWNLOAD JSON</text>
+  <text x="400" y="221" font-size="9" fill="#878D96">OK</text>
+  <path d="M0 0 L0 16 L4.5 12 L7.5 19 L10 18 L7 11 L12.5 11 Z" fill="#FCFCF9" stroke="#131519" stroke-width="1" transform="translate(330 220)"/>
+</svg>
+

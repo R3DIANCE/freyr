@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+/* Toggle dark mode with a class-free data attribute on <html>. */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/* Delta theme tokens. Dark is the default. */
+:root {
+  color-scheme: dark;
+  --bg: #131519;
+  --panel: #191c20;
+  --surface: #1a1d21;
+  --border: #25292e;
+  --border-strong: #30343a;
+  --fg: #dee0e2;
+  --muted: #adb1b7;
+  --placeholder: #878d96;
+  --accent: #74ade8;
+  --accent-fg: #131519;
+  --purple: #b58de3;
+  --success: #7bd979;
+  --warning: #dec184;
+  --kbd-shadow: #0c0d10;
+  --stage-shadow: rgb(0 0 0 / 0.5);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f4;
+  --panel: #ecedea;
+  --surface: #f1f2ef;
+  --border: #dfe1dc;
+  --border-strong: #cfd2cc;
+  --fg: #242529;
+  --muted: #58585a;
+  --placeholder: #7d7f83;
+  --accent: #5c78e2;
+  --accent-fg: #ffffff;
+  --purple: #8a5cc7;
+  --success: #3f9a3d;
+  --warning: #a8812c;
+  --kbd-shadow: #cfd2cc;
+  --stage-shadow: rgb(36 37 41 / 0.16);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-surface: var(--surface);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-placeholder: var(--placeholder);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-purple: var(--purple);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  /* Inter everywhere (Tailwind preflight applies --font-sans to html and makes
+     buttons and inputs inherit it). System monospace only for code. */
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
+  }
+  body {
+    @apply font-sans text-[15px] leading-relaxed;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  html,
+  body,
+  .theme-transition {
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keyboard keys */
+.kbd {
+  @apply inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 font-sans text-[12px] font-medium;
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 1.5px 0 var(--kbd-shadow);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.kbd[data-active="true"] {
+  transform: translateY(1.5px);
+  box-shadow: 0 0 0 var(--kbd-shadow);
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+/* Faint grid used behind the hero */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+
+/* Full-page background (see components/Background.tsx). */
+.bg-fallback {
+  background:
+    radial-gradient(70% 45% at 25% -5%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(55% 40% at 85% 5%, color-mix(in srgb, var(--purple) 12%, transparent), transparent 70%),
+    var(--bg);
+}
+/* Scrim: keeps the aurora visible at the top of the viewport and calm behind text. */
+.bg-scrim {
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--bg) 10%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 45%, transparent) 45%,
+      color-mix(in srgb, var(--bg) 70%, transparent) 100%
+    );
+}
+
+
+/* GitHub stars card sky (after the reactbits.dev feature card). */
+.stars-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(var(--border-strong) 0.7px, transparent 0.9px) center / 13px 13px;
+  mask-image: radial-gradient(#000, transparent 77%);
+  opacity: 0.8;
+}
+.stars-sky::after {
+  /* the planet: hides particles below the horizon */
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 78%;
+  left: -40%;
+  width: 180%;
+  aspect-ratio: 2.1 / 1;
+  border-radius: 50%;
+  background: var(--panel);
+}
+.stars-horizon {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  color: var(--accent);
+  mask-image: linear-gradient(to right, transparent 4%, rgba(0, 0, 0, 0.17) 18%, rgba(0, 0, 0, 0.7) 33%, #000 50%, rgba(0, 0, 0, 0.7) 67%, rgba(0, 0, 0, 0.17) 82%, transparent 96%);
+}
+.stars-horizon::before {
+  content: "";
+  position: absolute;
+  top: 78%;
+  left: -40%;
+  width: 180%;
+  aspect-ratio: 2.1 / 1;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow:
+    0 -1px 1px color-mix(in srgb, currentColor 70%, transparent),
+    0 -3px 12px color-mix(in srgb, currentColor 22%, transparent),
+    0 -7px 42px color-mix(in srgb, currentColor 12%, transparent);
+}

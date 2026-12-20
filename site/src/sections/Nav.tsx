@@ -1,0 +1,58 @@
+import { Moon, Sun } from "lucide-react";
+import { Logo } from "../components/Logo";
+import { GitHubMark } from "../components/GitHubMark";
+import { REPO_URL } from "../config";
+import { toggleTheme, useTheme } from "../lib/theme";
+
+const LINKS = [
+  { href: "#features", label: "Features" },
+  { href: "#privacy", label: "Privacy" },
+  { href: "#shortcuts", label: "Shortcuts" },
+  { href: "#build", label: "Build" },
+];
+
+export function Nav() {
+  const theme = useTheme();
+  const next = theme === "dark" ? "light" : "dark";
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
+      <nav aria-label="Primary" className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
+        <a href="#top" aria-label="Freyr home" className="rounded-md">
+          <Logo />
+        </a>
+
+        <ul className="hidden items-center gap-7 md:flex">
+          {LINKS.map((l) => (
+            <li key={l.href}>
+              <a href={l.href} className="text-[13px] text-muted transition-colors hover:text-fg">
+                {l.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${next} theme (shortcut: t)`}
+            title={`Switch to ${next} theme (t)`}
+            className="grid size-8 place-items-center rounded-md border border-line text-muted transition-colors hover:border-line-strong hover:text-fg"
+          >
+            {theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+          </button>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-8 items-center gap-2 rounded-md border border-line px-3 text-[13px] text-fg transition-colors hover:border-line-strong hover:bg-panel"
+          >
+            <GitHubMark className="size-[15px]" />
+            <span>GitHub</span>
+          </a>
+        </div>
+      </nav>
+    </header>
+  );
+}

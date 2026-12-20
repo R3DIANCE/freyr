@@ -1,0 +1,12 @@
+[package]
+name = "mail-mime"
+description = "Shared MIME parsing and building: plain-text bodies, decoded headers, injection-safe messages."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mail-core.workspace = true
+base64.workspace = true
+mail-parser.workspace = true
+mail-builder.workspace = true

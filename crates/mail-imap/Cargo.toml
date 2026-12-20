@@ -1,0 +1,29 @@
+[package]
+name = "mail-imap"
+description = "Generic IMAP + SMTP backend with provider presets (iCloud, Yahoo, Fastmail, ...)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mail-core.workspace = true
+mail-mime.workspace = true
+log.workspace = true
+base64.workspace = true
+
+# Blocking IMAP client. No TLS feature: the TLS stream is built here with rustls
+# so STARTTLS, timeouts, response caps and the loopback exception stay under our control.
+imap = { version = "=3.0.0-alpha.15", default-features = false }
+# Only to name `NameAttribute`, which `imap` does not re-export (same version it uses).
+imap-proto = "0.16.7"
+# Blocking SMTP over rustls. No `pool` (pulls futures) and no native-tls/OpenSSL.
+lettre = { version = "0.11.26", default-features = false, features = [
+    "smtp-transport",
+    "rustls",
+    "ring",
+    "rustls-native-certs",
+    "webpki-roots",
+] }
+rustls = { version = "0.23.37", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-native-certs = "0.8.3"
+webpki-roots = "1.0.6"

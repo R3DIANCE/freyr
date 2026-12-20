@@ -1,0 +1,62 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mail-core",
+    "crates/mail-mime",
+    "crates/mail-gmail",
+    "crates/mail-microsoft",
+    "crates/mail-imap",
+    "crates/mail-store",
+    "crates/app",
+]
+default-members = ["crates/app"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+license = "Apache-2.0"
+
+
+[workspace.dependencies]
+mail-core = { path = "crates/mail-core" }
+mail-mime = { path = "crates/mail-mime" }
+mail-gmail = { path = "crates/mail-gmail" }
+mail-microsoft = { path = "crates/mail-microsoft" }
+mail-imap = { path = "crates/mail-imap" }
+mail-store = { path = "crates/mail-store" }
+
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+anyhow = "1"
+thiserror = "2"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+sha2 = "0.10"
+getrandom = "0.3"
+ureq = { version = "3", default-features = false, features = ["rustls", "json", "gzip"] }
+url = "2"
+mail-parser = "0.11"
+mail-builder = "0.4"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+dirs = "6"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# Iterative release builds: dependencies are cached; only edited crates rebuild.
+[profile.release]
+lto = false
+incremental = true
+codegen-units = 16
+debug = false
+
+# Shipping build: cargo build --profile dist
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+incremental = false
+strip = true
+panic = "abort"

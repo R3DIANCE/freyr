@@ -1,0 +1,28 @@
+[package]
+name = "freyr"
+description = "Freyr: a native, multi-account mail client (Gmail, Outlook, iCloud, IMAP) built with GPUI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "freyr"
+path = "src/main.rs"
+
+[dependencies]
+mail-core.workspace = true
+mail-gmail.workspace = true
+mail-microsoft.workspace = true
+mail-imap.workspace = true
+mail-store.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+anyhow.workspace = true
+log.workspace = true
+unicode-segmentation = "1.10"
+jiff = "0.2"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+
+[features]
+# Screenshot fixture with fictional sample data. Never enabled in release builds.
+demo = []

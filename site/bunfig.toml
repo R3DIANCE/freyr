@@ -1,0 +1,4 @@
+# Tailwind CSS for the dev server (`bun ./index.html`). The production build
+# registers the same plugin in build.ts.
+[serve.static]
+plugins = ["bun-plugin-tailwind"]

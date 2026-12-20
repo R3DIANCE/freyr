@@ -1,0 +1,235 @@
+//! Stateless building blocks styled after Delta (buttons, rows, chips, avatars).
+
+use gpui::{
+    div, prelude::*, px, rgb, rgba, AnyElement, Div, ElementId, FontWeight, SharedString, Stateful,
+    Window, WindowControlArea,
+};
+
+use crate::{icons, icons::icon, theme, util};
+
+pub const UI_FONT: &str = "IBM Plex Sans";
+pub const UI_FONT_SIZE: f32 = 13.;
+pub const TITLEBAR_H: f32 = 32.;
+pub const STATUSBAR_H: f32 = 36.;
+pub const SIDEBAR_W: f32 = 256.;
+pub const LIST_W: f32 = 360.;
+
+/// Primary = accent fill; secondary = Delta's outlined ghost element.
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, primary: bool) -> Stateful<Div> {
+    button_base(id, primary).child(label.into())
+}
+
+pub fn button_base(id: impl Into<ElementId>, primary: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(5.))
+        .px(px(10.))
+        .h(px(26.))
+        .rounded_sm()
+        .cursor_pointer()
+        .text_size(px(12.))
+        .border_1()
+        .when(primary, |d| {
+            d.bg(rgb(theme::accent()))
+                .border_color(rgb(theme::accent()))
+                .text_color(rgb(theme::accent_text()))
+                .font_weight(FontWeight::SEMIBOLD)
+                .hover(|s| s.bg(rgb(theme::accent_hover())))
+        })
+        .when(!primary, |d| {
+            d.border_color(rgb(theme::border_strong()))
+                .text_color(rgb(theme::text()))
+                .hover(|s| s.bg(rgb(theme::hover())))
+        })
+}
+
+pub fn icon_button(
+    id: impl Into<ElementId>,
+    path: &'static str,
+    label: impl Into<SharedString>,
+    primary: bool,
+) -> Stateful<Div> {
+    button_base(id, primary)
+        .child(icon(path, 13., if primary { theme::accent_text() } else { theme::muted() }))
+        .child(label.into())
+}
+
+pub fn ghost_icon(id: impl Into<ElementId>, path: &'static str) -> Stateful<Div> {
+    ghost_icon_tinted(id, path, theme::icon_muted())
+}
+
+pub fn ghost_icon_tinted(id: impl Into<ElementId>, path: &'static str, color: u32) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(24.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_sm()
+        .cursor_pointer()
+        .hover(|s| s.bg(rgb(theme::hover())))
+        .child(icon(path, 15., color))
+}
+
+pub fn ghost_labeled(id: impl Into<ElementId>, path: &'static str, label: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .h(px(24.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .px(px(6.))
+        .rounded_sm()
+        .cursor_pointer()
+        .text_size(px(UI_FONT_SIZE))
+        .text_color(rgb(theme::text()))
+        .hover(|s| s.bg(rgb(theme::hover())))
+        .child(icon(path, 14., theme::icon_muted()))
+        .child(label)
+}
+
+pub fn sidebar_row(
+    id: impl Into<ElementId>,
+    path: &'static str,
+    icon_color: Option<u32>,
+    label: impl Into<SharedString>,
+    active: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap_2()
+        .pl(px(10.))
+        .pr(px(10.))
+        .h(px(28.))
+        .flex_none()
+        .cursor_pointer()
+        .text_size(px(UI_FONT_SIZE))
+        .text_color(rgb(theme::text()))
+        .when(active, |d| d.bg(rgb(theme::selected())))
+        .when(!active, |d| d.hover(|s| s.bg(rgb(theme::hover()))))
+        .child(icon(
+            path,
+            14.,
+            icon_color.unwrap_or(if active { theme::text() } else { theme::icon_muted() }),
+        ))
+        .child(div().flex_1().min_w(px(0.)).truncate().child(label.into()))
+}
+
+pub fn sidebar_section(title: &'static str) -> Div {
+    div()
+        .pl(px(10.))
+        .pt(px(10.))
+        .pb(px(4.))
+        .text_size(px(UI_FONT_SIZE))
+        .text_color(rgb(theme::muted()))
+        .child(title)
+}
+
+pub fn count_badge(count: u64, highlight: bool) -> Div {
+    div()
+        .text_size(px(12.))
+        .text_color(rgb(if highlight { theme::accent() } else { theme::dim() }))
+        .child(if count > 999 { "999+".to_string() } else { count.to_string() })
+}
+
+/// Empty space that drags the window. Buttons stay outside it so they keep clicks.
+pub fn drag_space() -> Div {
+    div().flex_1().h_full().window_control_area(WindowControlArea::Drag)
+}
+
+pub fn separator() -> Div {
+    div().mx(px(6.)).w(px(1.)).h(px(14.)).flex_none().bg(rgb(theme::border_strong()))
+}
+
+/// Windows caption buttons drawn by the app (HTMINBUTTON / HTMAXBUTTON / HTCLOSE).
+pub fn window_controls(window: &Window) -> Div {
+    let caption = |id: &'static str, path: &'static str, area: WindowControlArea, close: bool| {
+        div()
+            .id(id)
+            .w(px(44.))
+            .h_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .window_control_area(area)
+            .when(close, |d| d.hover(|s| s.bg(rgb(0xC42B1C))))
+            .when(!close, |d| d.hover(|s| s.bg(rgb(theme::hover()))))
+            .child(icon(path, 14., theme::text()))
+    };
+    div()
+        .h_full()
+        .flex()
+        .flex_none()
+        .child(caption("win-min", icons::WIN_MIN, WindowControlArea::Min, false))
+        .child(caption(
+            "win-max",
+            if window.is_maximized() { icons::WIN_RESTORE } else { icons::WIN_MAX },
+            WindowControlArea::Max,
+            false,
+        ))
+        .child(caption("win-close", icons::WIN_CLOSE, WindowControlArea::Close, true))
+}
+
+pub fn kbd(keys: &'static str) -> Div {
+    div()
+        .flex_none()
+        .px(px(4.))
+        .rounded_sm()
+        .border_1()
+        .border_color(rgb(theme::border_strong()))
+        .text_size(px(10.))
+        .text_color(rgb(theme::dim()))
+        .child(keys)
+}
+
+pub fn label_chip(name: &str, color: Option<&str>) -> Div {
+    let c = theme::label_color(name, color);
+    div()
+        .flex_none()
+        .px(px(5.))
+        .rounded_sm()
+        .text_size(px(10.))
+        .bg(rgba((c << 8) | 0x30))
+        .text_color(rgb(theme::text()))
+        .child(name.to_string())
+}
+
+pub fn avatar(name: &str, diameter: f32) -> AnyElement {
+    let colors = theme::players();
+    div()
+        .size(px(diameter))
+        .flex_none()
+        .rounded_full()
+        .bg(rgb(colors[util::hash(name) as usize % colors.len()]))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px((diameter * 0.4).max(9.)))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(0xFCFCF9))
+        .child(util::initials(name))
+        .into_any_element()
+}
+
+/// Centered icon + message, for empty states.
+pub fn empty_state(path: &'static str, message: impl Into<SharedString>) -> Div {
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .p_8()
+        .text_color(rgb(theme::dim()))
+        .child(icon(path, 28., theme::dim()))
+        .child(div().text_sm().text_center().child(message.into()))
+}

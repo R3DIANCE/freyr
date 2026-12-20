@@ -1,0 +1,22 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Landing page (site/)
+node_modules/
+/site/dist/
+.vite/
+
+# Secrets: never commit OAuth client files or tokens
+client_secret*.json
+oauth_client.json
+microsoft_client_id.txt
+*.token
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

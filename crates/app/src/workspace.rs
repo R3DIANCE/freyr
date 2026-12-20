@@ -1,0 +1,577 @@
+//! Root view: owns the mail model, the search field and the composer, maps
+//! actions to model calls and lays out the components.
+
+use gpui::{
+    actions, div, prelude::*, px, rgb, App, Context, Entity, FocusHandle, Focusable, KeyBinding,
+    PathPromptOptions, ScrollHandle, Subscription, Window,
+};
+use mail_core::{Mailbox, ProviderKind};
+
+use crate::{
+    components::{
+        composer::{self, ComposeInit, Composer, ComposerEvent},
+        message_list, reader, sidebar, status_bar,
+        text_input::{self, InputEvent, TextInput},
+        setup::{SetupPage, SetupState},
+        titlebar, ui, welcome,
+    },
+    mail::{BodyState, Mail},
+    theme,
+};
+
+actions!(
+    mail,
+    [
+        SelectNext, SelectPrev, ToggleStar, ToggleRead, Archive, Trash, ReportSpam, Reply,
+        ReplyAll, Forward, Compose, FocusSearch, Cancel, ToggleTheme, Refresh, AddAccount,
+        NextAccount, OpenInGmail, GotoInbox, Quit,
+    ]
+);
+
+/// Ctrl on Windows/Linux, Cmd on macOS.
+macro_rules! sec {
+    ($key:literal) => {
+        if cfg!(target_os = "macos") {
+            concat!("cmd-", $key)
+        } else {
+            concat!("ctrl-", $key)
+        }
+    };
+}
+
+pub fn bind_keys(cx: &mut App) {
+    let m = Some("Mail && !TextInput");
+    let ti = Some("TextInput");
+    cx.bind_keys([
+        // Global (also while typing)
+        KeyBinding::new(sec!("n"), Compose, Some("Mail")),
+        KeyBinding::new(sec!("f"), FocusSearch, Some("Mail")),
+        KeyBinding::new(sec!("r"), Refresh, Some("Mail")),
+        KeyBinding::new(sec!("q"), Quit, None),
+        KeyBinding::new("escape", Cancel, Some("Mail")),
+        KeyBinding::new("down", SelectNext, Some("Mail")),
+        KeyBinding::new("up", SelectPrev, Some("Mail")),
+        KeyBinding::new("ctrl-tab", NextAccount, Some("Mail")),
+        // Single-key shortcuts, only when not typing
+        KeyBinding::new("j", SelectNext, m),
+        KeyBinding::new("k", SelectPrev, m),
+        KeyBinding::new("s", ToggleStar, m),
+        KeyBinding::new("u", ToggleRead, m),
+        KeyBinding::new("e", Archive, m),
+        KeyBinding::new("#", Trash, m),
+        KeyBinding::new("shift-3", Trash, m),
+        KeyBinding::new("delete", Trash, m),
+        KeyBinding::new("!", ReportSpam, m),
+        KeyBinding::new("r", Reply, m),
+        KeyBinding::new("a", ReplyAll, m),
+        KeyBinding::new("f", Forward, m),
+        KeyBinding::new("c", Compose, m),
+        KeyBinding::new("/", FocusSearch, m),
+        KeyBinding::new("t", ToggleTheme, m),
+        KeyBinding::new("g", GotoInbox, m),
+        KeyBinding::new("o", OpenInGmail, m),
+        // Composer
+        KeyBinding::new(sec!("enter"), composer::SendMessage, Some("Composer")),
+        KeyBinding::new("escape", composer::CloseComposer, Some("Composer")),
+        KeyBinding::new("tab", composer::NextField, Some("Composer")),
+        KeyBinding::new("shift-tab", composer::PrevField, Some("Composer")),
+        // Text editing
+        KeyBinding::new("backspace", text_input::Backspace, ti),
+        KeyBinding::new("delete", text_input::Delete, ti),
+        KeyBinding::new("left", text_input::Left, ti),
+        KeyBinding::new("right", text_input::Right, ti),
+        KeyBinding::new("up", text_input::Up, ti),
+        KeyBinding::new("down", text_input::Down, ti),
+        KeyBinding::new("shift-left", text_input::SelectLeft, ti),
+        KeyBinding::new("shift-right", text_input::SelectRight, ti),
+        KeyBinding::new("shift-up", text_input::SelectUp, ti),
+        KeyBinding::new("shift-down", text_input::SelectDown, ti),
+        KeyBinding::new("home", text_input::Home, ti),
+        KeyBinding::new("end", text_input::End, ti),
+        KeyBinding::new("shift-home", text_input::SelectHome, ti),
+        KeyBinding::new("shift-end", text_input::SelectEnd, ti),
+        KeyBinding::new("enter", text_input::Newline, ti),
+        KeyBinding::new(sec!("a"), text_input::SelectAll, ti),
+        KeyBinding::new(sec!("v"), text_input::Paste, ti),
+        KeyBinding::new(sec!("c"), text_input::Copy, ti),
+        KeyBinding::new(sec!("x"), text_input::Cut, ti),
+        KeyBinding::new("shift-insert", text_input::Paste, ti),
+    ]);
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([
+        KeyBinding::new("alt-left", text_input::WordLeft, ti),
+        KeyBinding::new("alt-right", text_input::WordRight, ti),
+        KeyBinding::new("alt-shift-left", text_input::SelectWordLeft, ti),
+        KeyBinding::new("alt-shift-right", text_input::SelectWordRight, ti),
+        KeyBinding::new("cmd-left", text_input::Home, ti),
+        KeyBinding::new("cmd-right", text_input::End, ti),
+    ]);
+    #[cfg(not(target_os = "macos"))]
+    cx.bind_keys([
+        KeyBinding::new("ctrl-left", text_input::WordLeft, ti),
+        KeyBinding::new("ctrl-right", text_input::WordRight, ti),
+        KeyBinding::new("ctrl-shift-left", text_input::SelectWordLeft, ti),
+        KeyBinding::new("ctrl-shift-right", text_input::SelectWordRight, ti),
+    ]);
+}
+
+pub struct Workspace {
+    pub mail: Entity<Mail>,
+    pub search: Entity<TextInput>,
+    pub composer: Option<Entity<Composer>>,
+    pub account_menu: bool,
+    pub welcome_step: usize,
+    pub setup: SetupState,
+    /// Account count at the last frame: a new account closes the setup screen.
+    accounts_seen: usize,
+    pub list_scroll: ScrollHandle,
+    focus_handle: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Focusable for Workspace {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Workspace {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        #[cfg(feature = "demo")]
+        let mail = cx.new(Mail::demo);
+        #[cfg(not(feature = "demo"))]
+        let mail = cx.new(Mail::new);
+        let search = cx.new(|cx| TextInput::new("Search mail", false, cx));
+        let setup = SetupState::new(cx);
+        let (setup_email, setup_password) = (setup.email.clone(), setup.password.clone());
+        let focus_handle = cx.focus_handle();
+        window.focus(&focus_handle, cx);
+        let subs = vec![
+            cx.observe(&mail, |this, _, cx| {
+                this.scroll_selection_into_view(cx);
+                cx.notify();
+            }),
+            cx.subscribe_in(&search, window, |this, search, ev: &InputEvent, window, cx| {
+                let text = search.read(cx).text().to_string();
+                match ev {
+                    InputEvent::Changed => this.mail.update(cx, |m, cx| {
+                        m.filter = text;
+                        cx.notify();
+                    }),
+                    InputEvent::Submit => {
+                        let q = text.trim().to_string();
+                        if !q.is_empty() {
+                            search.update(cx, |s, cx| s.set_text("", cx));
+                            this.mail.update(cx, |m, cx| {
+                                m.filter.clear();
+                                m.set_mailbox(Mailbox::Search(q), cx)
+                            });
+                            window.focus(&this.focus_handle, cx);
+                        }
+                    }
+                }
+            }),
+            // Typing an address on the generic form picks the matching preset.
+            cx.subscribe(&setup_email, |this, email, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Changed) && this.setup.preset.is_custom() {
+                    let text = email.read(cx).text().to_string();
+                    if let Some(p) = mail_imap::presets::for_email(&text) {
+                        this.setup.use_preset(p, cx);
+                    }
+                }
+                cx.notify();
+            }),
+            cx.subscribe(&setup_password, |this, _, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Submit) {
+                    this.connect_imap(cx);
+                }
+            }),
+        ];
+        let accounts_seen = mail.read(cx).accounts.len();
+        #[allow(unused_mut)]
+        let mut this = Self {
+            mail,
+            search,
+            setup,
+            accounts_seen,
+            composer: None,
+            account_menu: false,
+            welcome_step: 0,
+            list_scroll: ScrollHandle::new(),
+            focus_handle,
+            _subscriptions: subs,
+        };
+        // Screenshot fixture: FREYR_SETUP=pick|google|microsoft|<preset id> opens setup.
+        #[cfg(feature = "demo")]
+        if let Ok(page) = std::env::var("FREYR_SETUP") {
+            this.setup.open = true;
+            match page.as_str() {
+                "pick" => {}
+                "google" => this.setup.page = SetupPage::Google,
+                "microsoft" => this.setup.page = SetupPage::Microsoft,
+                preset => {
+                    if let Some(p) = mail_imap::presets::by_id(preset) {
+                        this.setup.use_preset(p, cx);
+                    }
+                    this.setup.page = SetupPage::Imap;
+                }
+            }
+        }
+        this
+    }
+
+    fn scroll_selection_into_view(&self, cx: &App) {
+        let mail = self.mail.read(cx);
+        if let Some(sel) = &mail.selected {
+            if let Some(ix) = mail.visible().iter().position(|m| &m.id == sel) {
+                self.list_scroll.scroll_to_item(ix);
+            }
+        }
+    }
+
+    pub fn open_composer(&mut self, init: ComposeInit, window: &mut Window, cx: &mut Context<Self>) {
+        if self.composer.is_some() {
+            return;
+        }
+        let Some(account) = self.mail.read(cx).active_account() else { return };
+        if account.needs_reauth {
+            self.mail.update(cx, |m, cx| {
+                m.set_status(crate::mail::StatusKind::Error, "Sign in again before sending");
+                cx.notify();
+            });
+            return;
+        }
+        let account_id = account.id().to_string();
+        let mail = self.mail.clone();
+        let composer = cx.new(|cx| Composer::new(mail, account_id, init, window, cx));
+        let sub = cx.subscribe_in(&composer, window, |this, _, ev: &ComposerEvent, window, cx| {
+            match ev {
+                ComposerEvent::Closed => {
+                    this.composer = None;
+                    window.focus(&this.focus_handle, cx);
+                    cx.notify();
+                }
+            }
+        });
+        self._subscriptions.push(sub);
+        self.composer = Some(composer);
+        cx.notify();
+    }
+
+    fn selected_with_body(&self, cx: &App) -> Option<(mail_core::MessageSummary, Option<String>, String)> {
+        let mail = self.mail.read(cx);
+        let m = mail.selected_message()?.clone();
+        let body = match mail.body(&m.id) {
+            Some(BodyState::Ready(b)) => Some(b.text.clone()),
+            _ => None,
+        };
+        Some((m, body, mail.active_id().unwrap_or_default()))
+    }
+
+    // -------------------------------------------------------------- actions
+
+    fn on_select_next(&mut self, _: &SelectNext, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.move_selection(1, cx));
+    }
+
+    fn on_select_prev(&mut self, _: &SelectPrev, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.move_selection(-1, cx));
+    }
+
+    fn on_star(&mut self, _: &ToggleStar, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.toggle_star(cx));
+    }
+
+    fn on_read(&mut self, _: &ToggleRead, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.toggle_read(cx));
+    }
+
+    fn on_archive(&mut self, _: &Archive, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.archive(cx));
+    }
+
+    fn on_trash(&mut self, _: &Trash, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.trash(cx));
+    }
+
+    fn on_spam(&mut self, _: &ReportSpam, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.report_spam(cx));
+    }
+
+    pub fn on_reply(&mut self, _: &Reply, window: &mut Window, cx: &mut Context<Self>) {
+        self.reply(false, window, cx);
+    }
+
+    pub fn on_reply_all(&mut self, _: &ReplyAll, window: &mut Window, cx: &mut Context<Self>) {
+        self.reply(true, window, cx);
+    }
+
+    fn reply(&mut self, all: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((m, body, me)) = self.selected_with_body(cx) else { return };
+        let init = if m.is_draft() {
+            ComposeInit::edit_draft(&m, body.as_deref())
+        } else {
+            ComposeInit::reply(&m, body.as_deref(), &me, all)
+        };
+        self.open_composer(init, window, cx);
+    }
+
+    pub fn on_forward(&mut self, _: &Forward, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((m, body, _)) = self.selected_with_body(cx) else { return };
+        self.open_composer(ComposeInit::forward(&m, body.as_deref()), window, cx);
+    }
+
+    pub fn on_compose(&mut self, _: &Compose, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_composer(ComposeInit::default(), window, cx);
+    }
+
+    pub fn on_focus_search(&mut self, _: &FocusSearch, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.search.focus_handle(cx), cx);
+    }
+
+    fn on_cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
+        self.account_menu = false;
+        let had_text = !self.search.read(cx).text().is_empty();
+        if had_text {
+            self.search.update(cx, |s, cx| s.set_text("", cx));
+        } else if matches!(self.mail.read(cx).mailbox, Mailbox::Search(_)) {
+            self.mail.update(cx, |m, cx| m.set_mailbox(Mailbox::Inbox, cx));
+        }
+        window.focus(&self.focus_handle, cx);
+        cx.notify();
+    }
+
+    pub fn on_toggle_theme(&mut self, _: &ToggleTheme, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.toggle_theme(cx));
+    }
+
+    pub fn on_refresh(&mut self, _: &Refresh, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.refresh(cx));
+    }
+
+    pub fn on_add_account(&mut self, _: &AddAccount, _: &mut Window, cx: &mut Context<Self>) {
+        self.account_menu = false;
+        self.setup.reset(cx);
+        self.setup.open = true;
+        cx.notify();
+    }
+
+    /// "Skip for now": open the empty workspace; accounts can be added later.
+    pub fn skip_setup(&mut self, cx: &mut Context<Self>) {
+        self.setup.reset(cx);
+        self.mail.update(cx, |m, cx| m.skip_setup(cx));
+        cx.notify();
+    }
+
+    /// Opens a provider's setup page from the picker.
+    pub fn choose_provider(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.setup.error = None;
+        match id {
+            "google" => self.setup.page = SetupPage::Google,
+            "microsoft" => self.setup.page = SetupPage::Microsoft,
+            preset => {
+                if let Some(p) = mail_imap::presets::by_id(preset) {
+                    self.setup.use_preset(p, cx);
+                }
+                self.setup.page = SetupPage::Imap;
+                let email = self.setup.email.clone();
+                window.focus(&email.focus_handle(cx), cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// "Sign in again": OAuth accounts go straight to the browser; password
+    /// accounts reopen the form with their saved server settings.
+    pub fn reauth(&mut self, email: String, provider: ProviderKind, cx: &mut Context<Self>) {
+        if provider != ProviderKind::Imap {
+            self.mail.update(cx, |m, cx| m.begin_sign_in(provider, Some(email), cx));
+            return;
+        }
+        let server = self.mail.read(cx).accounts.iter().find(|a| a.id() == email).and_then(|a| a.account.server.clone());
+        self.setup.reset(cx);
+        self.setup.open = true;
+        self.setup.page = SetupPage::Imap;
+        if let Some(server) = server {
+            let custom = mail_imap::presets::by_id(mail_imap::presets::CUSTOM_ID);
+            if let Some(p) = mail_imap::presets::for_email(&email).or(custom) {
+                self.setup.use_preset(p, cx);
+            }
+            let set = |e: &Entity<TextInput>, v: String, cx: &mut Context<Self>| e.update(cx, |i, cx| i.set_text(v, cx));
+            set(&self.setup.imap_host.clone(), server.imap.host.clone(), cx);
+            set(&self.setup.imap_port.clone(), server.imap.port.to_string(), cx);
+            set(&self.setup.smtp_host.clone(), server.smtp.host.clone(), cx);
+            set(&self.setup.smtp_port.clone(), server.smtp.port.to_string(), cx);
+            if server.username != email {
+                set(&self.setup.username.clone(), server.username.clone(), cx);
+            }
+            self.setup.imap_security = server.imap.security;
+            self.setup.smtp_security = server.smtp.security;
+        }
+        let input = self.setup.email.clone();
+        input.update(cx, |i, cx| i.set_text(email, cx));
+        cx.notify();
+    }
+
+    pub fn connect_imap(&mut self, cx: &mut Context<Self>) {
+        if self.setup.connecting {
+            return;
+        }
+        let (settings, email, password) = match self.setup.settings(cx) {
+            Ok(v) => v,
+            Err(e) => {
+                self.setup.error = Some(e);
+                cx.notify();
+                return;
+            }
+        };
+        self.setup.error = None;
+        self.setup.connecting = true;
+        let task = self.mail.update(cx, |m, cx| m.connect_imap(settings, email, password, cx));
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                this.setup.connecting = false;
+                match result {
+                    Ok(()) => this.setup.reset(cx),
+                    Err(e) => this.setup.error = Some(e),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub fn save_microsoft_client_id(&mut self, cx: &mut Context<Self>) {
+        let id = self.setup.ms_client_id.read(cx).text().to_string();
+        let result = self.mail.update(cx, |m, cx| {
+            let dir = m.config_dir().ok_or_else(|| "This system has no configuration folder".to_string())?;
+            let r = m.providers.save_microsoft_client_id(&dir, &id);
+            cx.notify();
+            r
+        });
+        self.setup.error = result.err();
+        cx.notify();
+    }
+
+    fn on_next_account(&mut self, _: &NextAccount, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| {
+            if !m.accounts.is_empty() {
+                let next = (m.active + 1) % m.accounts.len();
+                m.switch_account(next, cx);
+            }
+        });
+    }
+
+    pub fn on_open_in_gmail(&mut self, _: &OpenInGmail, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(url) = self.mail.read(cx).web_url() {
+            cx.open_url(&url);
+        }
+    }
+
+    fn on_goto_inbox(&mut self, _: &GotoInbox, _: &mut Window, cx: &mut Context<Self>) {
+        self.mail.update(cx, |m, cx| m.set_mailbox(Mailbox::Inbox, cx));
+    }
+
+    /// Native file picker for the downloaded client_secret JSON.
+    pub fn pick_client_file(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Import".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            this.update(cx, |this, cx| {
+                this.mail.update(cx, |m, cx| {
+                    m.import_client_file(&path);
+                    cx.notify();
+                });
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn on_list_scrolled(&mut self, cx: &mut Context<Self>) {
+        let offset = -self.list_scroll.offset().y;
+        let max = self.list_scroll.max_offset().y;
+        if max > px(0.) && offset >= max - px(300.) {
+            self.mail.update(cx, |m, cx| m.load_more(cx));
+        }
+    }
+}
+
+impl Render for Workspace {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A newly added account (from any sign-in path) closes the setup screen.
+        let count = self.mail.read(cx).accounts.len();
+        if count > self.accounts_seen && self.setup.open {
+            self.setup.reset(cx);
+        }
+        self.accounts_seen = count;
+        let mail = self.mail.read(cx);
+        let ready = (!mail.accounts.is_empty() || mail.setup_skipped()) && !self.setup.open;
+
+        let root = div()
+            .id("workspace")
+            .key_context("Mail")
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_select_next))
+            .on_action(cx.listener(Self::on_select_prev))
+            .on_action(cx.listener(Self::on_star))
+            .on_action(cx.listener(Self::on_read))
+            .on_action(cx.listener(Self::on_archive))
+            .on_action(cx.listener(Self::on_trash))
+            .on_action(cx.listener(Self::on_spam))
+            .on_action(cx.listener(Self::on_reply))
+            .on_action(cx.listener(Self::on_reply_all))
+            .on_action(cx.listener(Self::on_forward))
+            .on_action(cx.listener(Self::on_compose))
+            .on_action(cx.listener(Self::on_focus_search))
+            .on_action(cx.listener(Self::on_cancel))
+            .on_action(cx.listener(Self::on_toggle_theme))
+            .on_action(cx.listener(Self::on_refresh))
+            .on_action(cx.listener(Self::on_add_account))
+            .on_action(cx.listener(Self::on_next_account))
+            .on_action(cx.listener(Self::on_open_in_gmail))
+            .on_action(cx.listener(Self::on_goto_inbox))
+            .relative()
+            .size_full()
+            .flex()
+            .font_family(ui::UI_FONT)
+            .text_size(px(ui::UI_FONT_SIZE))
+            .bg(rgb(theme::bg()))
+            .text_color(rgb(theme::text()));
+
+        if !ready {
+            return root.child(welcome::render(self, mail, window, cx)).into_any_element();
+        }
+
+        root.child(sidebar::render(self, mail, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .child(titlebar::render(mail, window, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h(px(0.))
+                            .flex()
+                            .child(message_list::render(self, mail, window, cx))
+                            .child(reader::render(mail, cx)),
+                    )
+                    .child(status_bar::render(mail, self.composer.is_some(), cx)),
+            )
+            .children(self.composer.clone())
+            .into_any_element()
+    }
+}
