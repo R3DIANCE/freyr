@@ -53,6 +53,12 @@ icons! {
     BELL = "bell.svg";
     VOLUME = "volume-2.svg";
     EYE = "eye.svg";
+    HEART = "heart.svg";
+    TRENDING_UP = "trending-up.svg";
+    CLOCK = "clock.svg";
+    SORT_AZ = "arrow-down-a-z.svg";
+    MESSAGE = "message-circle.svg";
+    FUNNEL = "funnel.svg";
     EYE_OFF = "eye-off.svg";
     BLOCKS = "blocks.svg";
     MINUS = "minus.svg";

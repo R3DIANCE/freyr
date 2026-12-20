@@ -41,6 +41,27 @@ jobs:
             | base64 -d > prev.json 2>/dev/null || echo '{}' > prev.json
           echo "total: $(cat total.txt), installs: $(cat installs.txt)"
 
+      - name: Read extension likes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Reactions and comments on each extension's issue (extensions/README.md).
+          # Best effort: a failure here leaves the counts out, not the user count.
+          set -uo pipefail
+          echo '{}' > ext.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/extensions/registry.json?ref=main" --jq .content \
+            | base64 -d > registry.json || exit 0
+          jq -r '.extensions[] | select((.id | test("^[a-z0-9-]{1,64}$")) and (.issue | type == "number"))
+                 | "\(.id) \(.issue)"' registry.json | while read -r id issue; do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$issue" --jq '{
+                likes: (.reactions["+1"] + .reactions.heart),
+                reactions: (.reactions.total_count - .reactions["-1"] - .reactions.confused),
+                comments: .comments
+              }' > one.json || continue
+            jq --arg id "$id" --slurpfile v one.json '. + {($id): $v[0]}' ext.json > ext.tmp && mv ext.tmp ext.json
+          done
+          cat ext.json
+
       - name: Update stats.json
         run: |
           cat > update.mjs <<'EOF'
@@ -48,6 +69,8 @@ jobs:
           const HOUR = 3600e3, KEEP = 30 * 24 * HOUR;
           const total = Number(readFileSync("total.txt", "utf8").trim());
           const installs = Number(readFileSync("installs.txt", "utf8").trim()) || 0;
+          let extensions = {};
+          try { extensions = JSON.parse(readFileSync("ext.json", "utf8")); } catch {}
           let prev = {};
           try { prev = JSON.parse(readFileSync("prev.json", "utf8") || "{}"); } catch {}
           const now = Date.now();
@@ -92,6 +115,7 @@ jobs:
             peak_24h: last24.length ? Math.max(...last24) : null,
             average_24h: last24.length ? Math.round(last24.reduce((s, v) => s + v, 0) / last24.length) : null,
             hourly: hourly.slice(-24 * 7),
+            extensions,
             series,
           };
           writeFileSync("stats.json", JSON.stringify(out));

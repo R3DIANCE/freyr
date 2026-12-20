@@ -248,6 +248,10 @@ impl Workspace {
                 }
             }),
         ];
+        let market = Market::new(cx);
+        let mut subs = subs;
+        // Filter the marketplace as you type.
+        subs.push(cx.subscribe(&market.search, |_, _, _: &InputEvent, cx| cx.notify()));
         let accounts_seen = mail.read(cx).accounts.len();
         #[allow(unused_mut)]
         let mut this = Self {
@@ -257,7 +261,7 @@ impl Workspace {
             accounts_seen,
             settings_open: false,
             changelog_open: false,
-            market: Market::default(),
+            market,
             privacy: Privacy::default(),
             updater,
             reader_body: cx.new(ReaderBody::new),
