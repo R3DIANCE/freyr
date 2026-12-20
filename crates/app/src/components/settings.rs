@@ -277,6 +277,12 @@ pub fn render(ws: &Workspace, mail: &Mail, cx: &Context<Workspace>) -> AnyElemen
                                 .text_size(px(12.))
                                 .text_color(rgb(theme::muted()))
                                 .child("Native mail client built with GPUI. Apache-2.0."),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(rgb(theme::muted()))
+                                .child("No telemetry: Freyr talks only to your mail providers and GitHub (updates, release notes, extensions)."),
                         ),
                 )
                 .child(button("about-site", "Website", false).on_click(cx.listener(|_, _: &ClickEvent, _, cx| {

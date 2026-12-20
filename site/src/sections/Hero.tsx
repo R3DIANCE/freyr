@@ -1,10 +1,12 @@
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { DownloadButton } from "../components/DownloadButton";
 import BlurText from "../components/BlurText";
 import ShinyText from "../components/ShinyText";
 import { StagePreview } from "../components/StagePreview";
 import { StarsCard } from "../components/StarsCard";
 import { GitHubMark } from "../components/GitHubMark";
-import { APP_VERSION, LATEST_RELEASE_URL, RELEASES_URL, REPO_URL } from "../config";
+import { LATEST_RELEASE_URL, REPO_URL } from "../config";
+import { knownVersion, useLatestRelease } from "../lib/useLatestRelease";
 import { useTheme } from "../lib/theme";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import darkShot from "../assets/app-dark.webp";
@@ -18,6 +20,8 @@ export function Hero() {
   const theme = useTheme();
   const reduced = useReducedMotion();
   const dark = theme === "dark";
+  // The badge shows the latest published version once GitHub answers.
+  const APP_VERSION = knownVersion(useLatestRelease());
 
   return (
     <section id="top" aria-labelledby="hero-title" className="relative overflow-x-clip">
@@ -42,7 +46,7 @@ export function Hero() {
               <span className="ml-2 size-1.5 rounded-full bg-warning" aria-hidden="true" />
             )}
             <ShinyText
-              text="Open source · Apache-2.0 · free extensions"
+              text="Open source · zero telemetry · Apache-2.0"
               color={dark ? "#ADB1B7" : "#58585A"}
               shineColor={dark ? "#DEE0E2" : "#242529"}
               speed={3}
@@ -78,33 +82,24 @@ export function Hero() {
           <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[17px]">
             Freyr is an open-source desktop client for Gmail, Outlook, iCloud and any IMAP account, written in Rust with{" "}
             <span className="text-fg">GPUI</span>, the UI framework from the makers of the Zed editor.
-            Keyboard-first, plain-text and private by default, with signed in-app updates and free extensions.
+            Keyboard-first, plain-text and private by default, with <span className="text-fg">zero telemetry</span>,
+            signed in-app updates and free extensions.
           </p>
 
-          <div className="mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-5 text-[14px] font-medium text-accent-fg transition-[filter,transform] hover:brightness-110 active:translate-y-px"
-            >
-              <Download size={16} aria-hidden="true" />
-              Download
-            </a>
+          <div className="mt-9 w-full sm:w-auto">
+            <DownloadButton>
             <a
               href={REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line-strong bg-panel px-5 text-[14px] font-medium text-fg transition-colors hover:bg-surface hover:border-placeholder/60"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-panel px-5 text-[14px] font-medium text-fg transition-colors hover:bg-surface hover:border-placeholder/60"
             >
               <GitHubMark className="size-4" />
               View on GitHub
               <ArrowUpRight size={14} className="text-placeholder" aria-hidden="true" />
             </a>
+            </DownloadButton>
           </div>
-          <p className="mt-4 text-[12px] text-placeholder">
-            Windows · macOS · Linux. Updates itself, signed and verified.
-          </p>
         </div>
         <StarsCard />
         </div>

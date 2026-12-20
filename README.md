@@ -5,7 +5,8 @@
 
 A native, multi-account mail client built with [GPUI](https://crates.io/crates/gpui),
 styled after Delta (IBM Plex Sans, Delta's light/dark palettes, Lucide icons).
-It updates itself with signed releases and has a marketplace of free extensions.
+It updates itself with signed releases, has a marketplace of free extensions, and has
+**zero telemetry**.
 
 ## Install
 
@@ -16,6 +17,22 @@ keeps itself up to date. Launching it again while it runs brings the open window
 
 The binaries are not code-signed with an OS certificate yet, so Windows SmartScreen or
 macOS Gatekeeper may ask you to confirm the first launch (macOS: right-click → Open).
+
+## No telemetry
+
+Freyr has no analytics, no crash reporting, no tracking and no Freyr account. The app
+never reports back. It connects to exactly two places:
+
+| Where | Why |
+|---|---|
+| **Your mail providers** | Sign-in (Google, Microsoft), sync, send and search your own mail |
+| **GitHub** | Update checks, release notes, the extension catalog and signed update downloads (`api.github.com`, `raw.githubusercontent.com`, GitHub release downloads) |
+
+The only usage number the project has is GitHub's public download counter for the release
+archives, shown on the [website](https://r3diance.github.io/freyr/#privacy). Turning off
+*Install updates automatically* in Settings stops the background download; the update check
+(one anonymous request to the GitHub API every 6 hours) is the only contact with GitHub
+until you open *What's new* or *Extensions*.
 
 ## Providers
 
