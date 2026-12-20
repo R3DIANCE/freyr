@@ -10,8 +10,11 @@ import { BuildFromSource } from "./sections/BuildFromSource";
 import { Footer } from "./sections/Footer";
 import { toggleTheme } from "./lib/theme";
 import { isTypingOrModified } from "./lib/keys";
+import { useReducedMotion } from "./lib/useReducedMotion";
 
 export default function App() {
+  // Effects read the motion setting when they start; remount them when it flips.
+  const reduced = useReducedMotion();
   // Like the app itself: `t` toggles the theme.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -30,9 +33,9 @@ export default function App() {
       >
         Skip to content
       </a>
-      <Background />
+      <Background key={`bg-${reduced}`} />
       <Nav />
-      <main id="main" className="relative isolate">
+      <main key={`main-${reduced}`} id="main" className="relative isolate">
         <Hero />
         <Features />
         <Extensions />

@@ -1,8 +1,9 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Zap, ZapOff } from "lucide-react";
 import { Logo } from "../components/Logo";
 import { GitHubMark } from "../components/GitHubMark";
 import { REPO_URL } from "../config";
 import { toggleTheme, useTheme } from "../lib/theme";
+import { toggleMotion, useReducedMotion, useSystemReducedMotion } from "../lib/useReducedMotion";
 
 const LINKS = [
   { href: "#features", label: "Features" },
@@ -15,6 +16,11 @@ const LINKS = [
 export function Nav() {
   const theme = useTheme();
   const next = theme === "dark" ? "light" : "dark";
+  const still = useReducedMotion();
+  const systemStill = useSystemReducedMotion();
+  const motionLabel = still
+    ? `Turn animations on${systemStill ? " (your system asks for reduced motion)" : ""}`
+    : "Turn animations off";
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
@@ -34,6 +40,16 @@ export function Nav() {
         </ul>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleMotion}
+            aria-label={motionLabel}
+            aria-pressed={!still}
+            title={motionLabel}
+            className="grid size-8 place-items-center rounded-md border border-line text-muted transition-colors hover:border-line-strong hover:text-fg"
+          >
+            {still ? <ZapOff size={15} aria-hidden="true" /> : <Zap size={15} aria-hidden="true" />}
+          </button>
           <button
             type="button"
             onClick={toggleTheme}
