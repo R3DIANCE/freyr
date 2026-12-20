@@ -1,8 +1,8 @@
 //! Stateless building blocks styled after Delta (buttons, rows, chips, avatars).
 
 use gpui::{
-    div, prelude::*, px, rgb, rgba, AnyElement, AnyView, App, Context, Div, ElementId, FontWeight, SharedString,
-    Stateful, Window, WindowControlArea,
+    div, prelude::*, px, rgb, rgba, Animation, AnimationExt, AnyElement, AnyView, App, Context, Div, ElementId,
+    FontWeight, SharedString, Stateful, Window, WindowControlArea,
 };
 
 use crate::{icons, icons::icon, theme, util};
@@ -11,10 +11,27 @@ pub const UI_FONT: &str = "IBM Plex Sans";
 pub const UI_FONT_SIZE: f32 = 13.;
 pub const TITLEBAR_H: f32 = 32.;
 pub const STATUSBAR_H: f32 = 36.;
-pub const SIDEBAR_W: f32 = 256.;
+pub const SIDEBAR_W: f32 = 264.;
+/// Icon size for toolbar, sidebar and rail buttons, and their square hit area.
+pub const ICON: f32 = 18.;
+pub const ICON_HIT: f32 = 28.;
+/// Spacing scale. Every column's content starts `PAD` from its left edge:
+/// sidebar rows, section titles, rail icons, list items, status bar, title bar.
+pub const PAD: f32 = 14.;
+/// Between an icon and its label.
+pub const GAP: f32 = 8.;
+/// Between adjacent icon buttons.
+pub const TOOL_GAP: f32 = 2.;
+/// Edge padding for a row of icon buttons, so their icons (not their hover
+/// boxes) line up on `PAD`.
+pub const TOOL_PAD: f32 = PAD - (ICON_HIT - ICON) / 2.;
+/// Left/right margin of the reading pane; the title bar's subject aligns to it.
+pub const READER_PAD: f32 = 32.;
+/// Width of the collapsed, icon-only sidebar: icons centred on the `PAD` column.
+pub const RAIL_W: f32 = 2. * PAD + ICON;
 pub const LIST_W: f32 = 360.;
 /// Drag limits for the resizable panes; the reader always keeps `READER_MIN`.
-pub const SIDEBAR_RANGE: (f32, f32) = (200., 420.);
+pub const SIDEBAR_RANGE: (f32, f32) = (256., 440.);
 pub const LIST_RANGE: (f32, f32) = (280., 640.);
 pub const READER_MIN: f32 = 360.;
 
@@ -70,7 +87,8 @@ pub fn icon_button(
 /// The app version, shown in the sidebar footer.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// A small floating label with an optional key hint, shown on hover.
+/// A floating label with an optional shortcut, shown on hover: elevated card,
+/// soft shadow, keys as small chips; fades and slides in.
 pub struct Tooltip {
     text: SharedString,
     keys: Option<&'static str>,
@@ -78,31 +96,60 @@ pub struct Tooltip {
 
 impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let keys = self.keys.map(|k| {
+            // "Ctrl+Shift+X" -> three chips; single glyph strings stay one chip.
+            let parts: Vec<&'static str> = if k.contains('+') { k.split('+').collect() } else { vec![k] };
+            div().flex().items_center().gap(px(3.)).children(parts.into_iter().map(|p| {
+                div()
+                    .min_w(px(18.))
+                    .h(px(18.))
+                    .px(px(5.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(4.))
+                    .bg(rgb(theme::hover()))
+                    .border_1()
+                    .border_color(rgb(theme::border_strong()))
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(theme::muted()))
+                    .child(p)
+            }))
+        });
         // Offset so the bubble doesn't sit under the cursor.
-        div().pl(px(8.)).pt(px(10.)).child(
+        div().pl(px(10.)).pt(px(12.)).child(
             div()
                 .flex()
                 .items_center()
-                .gap_2()
-                .px_2()
-                .py(px(3.))
-                .rounded_md()
+                .gap(px(10.))
+                .pl(px(10.))
+                .pr(px(if keys.is_some() { 6. } else { 10. }))
+                .h(px(28.))
+                .rounded(px(7.))
                 .bg(rgb(theme::elevated()))
                 .border_1()
                 .border_color(rgb(theme::border_strong()))
-                .shadow_md()
+                .shadow_lg()
                 .font_family(UI_FONT)
-                .text_size(px(12.))
+                .text_size(px(12.5))
+                .font_weight(FontWeight::MEDIUM)
                 .text_color(rgb(theme::text()))
                 .child(self.text.clone())
-                .when_some(self.keys, |d, k| d.child(kbd(k))),
+                .children(keys)
+                .with_animation(
+                    "tooltip-in",
+                    Animation::new(std::time::Duration::from_millis(140)).with_easing(gpui::ease_out_quint()),
+                    |d, t| d.opacity(t).mt(px(4. * (1. - t))),
+                ),
         )
     }
 }
 
 /// Builder for `.tooltip(...)`: `tooltip("Compose", Some("C"))`.
-pub fn tooltip(text: &'static str, keys: Option<&'static str>) -> impl Fn(&mut Window, &mut App) -> AnyView {
-    move |_, cx| cx.new(|_| Tooltip { text: text.into(), keys }).into()
+pub fn tooltip(text: impl Into<SharedString>, keys: Option<&'static str>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| Tooltip { text: text.clone(), keys }).into()
 }
 
 pub fn ghost_icon(id: impl Into<ElementId>, path: &'static str) -> Stateful<Div> {
@@ -112,32 +159,32 @@ pub fn ghost_icon(id: impl Into<ElementId>, path: &'static str) -> Stateful<Div>
 pub fn ghost_icon_tinted(id: impl Into<ElementId>, path: &'static str, color: u32) -> Stateful<Div> {
     div()
         .id(id)
-        .size(px(24.))
+        .size(px(ICON_HIT))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .rounded_sm()
+        .rounded(px(6.))
         .cursor_pointer()
         .hover(|s| s.bg(rgb(theme::hover())))
-        .child(icon(path, 15., color))
+        .child(icon(path, ICON, color))
 }
 
 pub fn ghost_labeled(id: impl Into<ElementId>, path: &'static str, label: &'static str) -> Stateful<Div> {
     div()
         .id(id)
-        .h(px(24.))
+        .h(px(ICON_HIT))
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(5.))
+        .gap(px(6.))
         .px(px(6.))
         .rounded_sm()
         .cursor_pointer()
         .text_size(px(UI_FONT_SIZE))
         .text_color(rgb(theme::text()))
         .hover(|s| s.bg(rgb(theme::hover())))
-        .child(icon(path, 14., theme::icon_muted()))
+        .child(icon(path, ICON, theme::icon_muted()))
         .child(label)
 }
 
@@ -152,10 +199,10 @@ pub fn sidebar_row(
         .id(id)
         .flex()
         .items_center()
-        .gap_2()
-        .pl(px(10.))
-        .pr(px(10.))
-        .h(px(28.))
+        .gap(px(GAP))
+        .pl(px(PAD))
+        .pr(px(PAD))
+        .h(px(30.))
         .flex_none()
         .cursor_pointer()
         .text_size(px(UI_FONT_SIZE))
@@ -164,7 +211,7 @@ pub fn sidebar_row(
         .when(!active, |d| d.hover(|s| s.bg(rgb(theme::hover()))))
         .child(icon(
             path,
-            14.,
+            ICON,
             icon_color.unwrap_or(if active { theme::text() } else { theme::icon_muted() }),
         ))
         .child(div().flex_1().min_w(px(0.)).truncate().child(label.into()))
@@ -172,7 +219,7 @@ pub fn sidebar_row(
 
 pub fn sidebar_section(title: &'static str) -> Div {
     div()
-        .pl(px(10.))
+        .pl(px(PAD))
         .pt(px(10.))
         .pb(px(4.))
         .text_size(px(UI_FONT_SIZE))

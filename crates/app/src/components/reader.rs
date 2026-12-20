@@ -6,7 +6,7 @@ use gpui::{div, prelude::*, px, rgb, AnyElement, ClickEvent, Context, Entity, Fo
 use crate::{
     components::{
         reader_body::ReaderBody,
-        ui::{avatar, button, empty_state},
+        ui::{self, avatar, button, empty_state},
     },
     icons::{self, icon},
     mail::{BodyState, Mail},
@@ -84,7 +84,7 @@ pub fn render(mail: &Mail, body_view: &Entity<ReaderBody>, cx: &Context<Workspac
                 .flex_1()
                 .min_h(px(0.))
                 .overflow_y_scroll()
-                .px_8()
+                .px(px(ui::READER_PAD))
                 .py_6()
                 .child(
                     div()

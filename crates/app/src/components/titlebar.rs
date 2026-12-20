@@ -8,7 +8,7 @@ use crate::{
     icons,
     mail::Mail,
     theme,
-    workspace::{Archive, Forward, OpenInGmail, Reply, ToggleRead, ToggleStar, Trash, Workspace},
+    workspace::{Archive, Forward, Reply, ToggleRead, ToggleStar, Trash, Workspace},
 };
 
 /// `hidden`: Privacy Blur is covering mail, so the subject is withheld too.
@@ -30,9 +30,9 @@ pub fn render(mail: &Mail, list_w: f32, hidden: bool, window: &Window, cx: &Cont
         .h_full()
         .flex()
         .items_center()
-        .gap_2()
-        .pl(px(12.))
-        .pr(px(6.))
+        .gap(px(ui::GAP))
+        .pl(px(ui::PAD))
+        .pr(px(ui::TOOL_PAD))
         .border_r_1()
         .border_color(rgb(theme::border()))
         .child(
@@ -68,7 +68,7 @@ pub fn render(mail: &Mail, list_w: f32, hidden: bool, window: &Window, cx: &Cont
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(2.))
+            .gap(px(ui::TOOL_GAP))
             .child(
                 ghost_icon_tinted(
                     "hdr-star",
@@ -109,10 +109,6 @@ pub fn render(mail: &Mail, list_w: f32, hidden: bool, window: &Window, cx: &Cont
                         .on_click(cx.listener(|this, _: &ClickEvent, w, cx| this.on_forward(&Forward, w, cx))),
                 )
             })
-            .child(
-                ghost_icon("hdr-open", icons::PANEL_RIGHT)
-                    .on_click(cx.listener(|this, _: &ClickEvent, w, cx| this.on_open_in_gmail(&OpenInGmail, w, cx))),
-            )
     });
 
     div()
@@ -130,7 +126,7 @@ pub fn render(mail: &Mail, list_w: f32, hidden: bool, window: &Window, cx: &Cont
                 .h_full()
                 .flex()
                 .items_center()
-                .pl(px(12.))
+                .pl(px(ui::READER_PAD))
                 .child(
                     div()
                         .flex_1()

@@ -29,8 +29,9 @@ pub fn render(mail: &Mail, composing: bool, cx: &Context<Workspace>) -> AnyEleme
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(4.))
-        .px(px(8.))
+        .gap(px(ui::TOOL_GAP))
+        .pl(px(ui::TOOL_PAD))
+        .pr(px(ui::PAD - 4.))
         .border_t_1()
         .border_color(rgb(theme::border()))
         .text_size(px(12.))
@@ -48,10 +49,10 @@ pub fn render(mail: &Mail, composing: bool, cx: &Context<Workspace>) -> AnyEleme
                 .flex()
                 .flex_none()
                 .items_center()
-                .gap(px(5.))
+                .gap(px(6.))
                 .px(px(4.))
                 .text_color(rgb(theme::muted()))
-                .child(icon(icons::INBOX, 14., theme::icon_muted()))
+                .child(icon(icons::INBOX, 16., theme::icon_muted()))
                 .child(format!("{unread} unread")),
         )
         .child(
@@ -60,10 +61,10 @@ pub fn render(mail: &Mail, composing: bool, cx: &Context<Workspace>) -> AnyEleme
                 .flex_none()
                 .max_w(px(360.))
                 .items_center()
-                .gap(px(5.))
+                .gap(px(6.))
                 .px(px(4.))
                 .text_color(rgb(if mail.status.kind == StatusKind::Error { theme::danger() } else { theme::muted() }))
-                .child(icon(if busy { icons::REFRESH } else { status_icon }, 14., if busy { theme::accent() } else { status_color }))
+                .child(icon(if busy { icons::REFRESH } else { status_icon }, 16., if busy { theme::accent() } else { status_color }))
                 .child(div().truncate().child(if busy && mail.status.kind == StatusKind::Ok {
                     "Syncing…".into()
                 } else {

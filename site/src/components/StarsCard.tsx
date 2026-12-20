@@ -50,14 +50,24 @@ export function StarsCard() {
   const skyRef = useRef<HTMLDivElement>(null);
   const inView = useInView(skyRef, { once: true, amount: 0.4 });
   const [shown, setShown] = useState(0);
+  const shownRef = useRef(0);
 
   useEffect(() => {
     if (stars === null || !inView) return;
     if (reduced) {
+      shownRef.current = stars;
       setShown(stars);
       return;
     }
-    const a = animate(0, stars, { duration: 1.6, ease: [0.16, 1, 0.3, 1], onUpdate: setShown });
+    // Count up from zero the first time, then from the shown value when it changes live.
+    const a = animate(shownRef.current, stars, {
+      duration: shownRef.current ? 0.8 : 1.6,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => {
+        shownRef.current = v;
+        setShown(v);
+      },
+    });
     return () => a.stop();
   }, [stars, inView, reduced]);
 

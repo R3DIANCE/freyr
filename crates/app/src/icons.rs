@@ -35,7 +35,7 @@ icons! {
     CLOSE = "x.svg";
     TAG = "tag.svg";
     CHECK = "circle-check.svg";
-    PANEL_RIGHT = "panel-right.svg";
+    PANEL_LEFT = "panel-left.svg";
     SWITCH = "arrow-left-right.svg";
     REFRESH = "refresh-cw.svg";
     FORWARD = "forward.svg";

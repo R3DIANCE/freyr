@@ -4,7 +4,7 @@ use gpui::{div, prelude::*, px, rgb, AnyElement, ClickEvent, Context, Focusable,
 use mail_core::{labels, Mailbox};
 
 use crate::{
-    components::ui::{avatar, empty_state, kbd, label_chip},
+    components::ui::{self, avatar, empty_state, kbd, label_chip},
     icons::{self, icon},
     mail::Mail,
     theme, util,
@@ -41,7 +41,7 @@ pub fn render(ws: &Workspace, mail: &Mail, window: &Window, cx: &Context<Workspa
             .id(gpui::ElementId::Name(format!("msg-{}", m.id).into()))
             .flex()
             .gap(px(10.))
-            .px_3()
+            .px(px(ui::PAD))
             .py(px(9.))
             .cursor_pointer()
             .border_b_1()
@@ -150,19 +150,20 @@ pub fn render(ws: &Workspace, mail: &Mail, window: &Window, cx: &Context<Workspa
         .border_r_1()
         .border_color(rgb(theme::border()))
         .child(
-            div().p_2().border_b_1().border_color(rgb(theme::border())).child(
+            div().px(px(ui::PAD - 8.)).py(px(8.)).border_b_1().border_color(rgb(theme::border())).child(
                 div()
                     .flex()
                     .items_center()
-                    .gap_2()
-                    .px_2()
-                    .h(px(28.))
+                    .gap(px(ui::GAP))
+                    .pl(px(7.))
+                    .pr(px(6.))
+                    .h(px(30.))
                     .rounded_sm()
                     .bg(rgb(theme::bg()))
                     .border_1()
                     .border_color(rgb(if search_focused { theme::border_focused() } else { theme::border_strong() }))
                     .text_color(rgb(theme::text()))
-                    .child(icon(icons::SEARCH, 14., theme::dim()))
+                    .child(icon(icons::SEARCH, 16., theme::dim()))
                     .child(div().flex_1().min_w(px(0.)).overflow_hidden().child(ws.search.clone()))
                     .child(kbd("/")),
             ),

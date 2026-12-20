@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- **Collapsible sidebar**: the panel button next to Compose (or Ctrl/Cmd+B) collapses the sidebar to an icon rail with an animated transition. Freyr remembers the choice. Opening a message in the browser is still on the o key.
+- Bigger icons (18 px), redesigned tooltips with key chips, and one spacing scale so icons and text line up across the sidebar, list, title bar and status bar.
+
 ## [0.3.2] - 2026-12-20
 
 - **App icon**: the Freyr logo is now embedded in the Windows app, so it shows in the taskbar, the window and Explorer. The tray icon uses the same design.

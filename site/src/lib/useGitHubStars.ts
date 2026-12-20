@@ -1,52 +1,22 @@
-import { useEffect, useState } from "react";
 import { BUILD_STARS, REPO_SLUG } from "../config";
+import { createPoll } from "./poll";
 
-const CACHE_KEY = "freyr-stars";
-const TTL_MS = 60 * 60 * 1000; // 1 hour: far below the 60 req/hour anonymous limit
-
-type Cached = { slug: string; stars: number; at: number };
-
-function readCache(slug: string): number | null {
-  try {
-    const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? "null") as Cached | null;
-    if (c && c.slug === slug && Date.now() - c.at < TTL_MS && typeof c.stars === "number") return c.stars;
-  } catch {
-    /* ignore malformed cache or blocked storage */
-  }
-  return null;
-}
+const usePolledStars = createPoll<number>({
+  key: "freyr-stars-v2",
+  url: () => (REPO_SLUG ? `https://api.github.com/repos/${REPO_SLUG}` : null),
+  parse: (d) => {
+    const n = (d as { stargazers_count?: unknown }).stargazers_count;
+    return typeof n === "number" ? n : null;
+  },
+  everyMs: 5 * 60 * 1000,
+  api: true,
+});
 
 /**
- * Star count for REPO_SLUG. Starts from the build-time value, refreshes once
- * per session from the GitHub API, and returns null when unknown (placeholder
- * repo URL, network error, rate limit).
+ * Star count for REPO_SLUG, refreshed every few minutes while the page is open.
+ * Starts from the build-time value; null when unknown (placeholder repo URL).
  */
 export function useGitHubStars(): number | null {
-  const [stars, setStars] = useState<number | null>(() => (REPO_SLUG ? (readCache(REPO_SLUG) ?? BUILD_STARS) : null));
-
-  useEffect(() => {
-    if (!REPO_SLUG || readCache(REPO_SLUG) !== null) return;
-    const slug = REPO_SLUG;
-    const ctrl = new AbortController();
-    fetch(`https://api.github.com/repos/${slug}`, {
-      signal: ctrl.signal,
-      headers: { Accept: "application/vnd.github+json" },
-    })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { stargazers_count?: unknown }) => {
-        if (typeof data.stargazers_count !== "number") return;
-        setStars(data.stargazers_count);
-        try {
-          sessionStorage.setItem(CACHE_KEY, JSON.stringify({ slug, stars: data.stargazers_count, at: Date.now() } satisfies Cached));
-        } catch {
-          /* storage unavailable */
-        }
-      })
-      .catch(() => {
-        /* keep the build-time value (or null -> "Star on GitHub") */
-      });
-    return () => ctrl.abort();
-  }, []);
-
-  return stars;
+  const live = usePolledStars();
+  return live ?? (REPO_SLUG ? BUILD_STARS : null);
 }

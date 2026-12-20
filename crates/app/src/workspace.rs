@@ -34,7 +34,7 @@ actions!(
     [
         SelectNext, SelectPrev, ToggleStar, ToggleRead, Archive, Trash, ReportSpam, Reply,
         ReplyAll, Forward, Compose, FocusSearch, Cancel, ToggleTheme, Refresh, AddAccount,
-        NextAccount, OpenInGmail, GotoInbox, OpenSettings, OpenExtensions, Quit,
+        NextAccount, OpenInGmail, GotoInbox, OpenSettings, OpenExtensions, ToggleSidebar, Quit,
     ]
 );
 
@@ -60,6 +60,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(sec!("q"), Quit, None),
         KeyBinding::new(sec!(","), OpenSettings, Some("Mail")),
         KeyBinding::new(sec!("shift-x"), OpenExtensions, Some("Mail")),
+        KeyBinding::new(sec!("b"), ToggleSidebar, Some("Mail")),
         KeyBinding::new(sec!("c"), reader_body::CopySelection, Some("ReaderBody")),
         KeyBinding::new(sec!("a"), reader_body::SelectAllText, Some("ReaderBody")),
         KeyBinding::new("escape", Cancel, Some("Mail")),
@@ -149,6 +150,10 @@ pub struct Workspace {
     pub sidebar_w: f32,
     pub list_w: f32,
     resizing: Option<Pane>,
+    /// Icon-only sidebar; the animation id changes on every toggle and
+    /// remembers the width it started from.
+    pub sidebar_collapsed: bool,
+    pub sidebar_anim: (usize, f32),
     tray: Option<Tray>,
     /// Another launch asked this instance to come to the front.
     show_requests: Option<mpsc::Receiver<()>>,
@@ -179,6 +184,7 @@ impl Workspace {
         let tray = Tray::new();
         let staging = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr").join("updates");
         let auto_update = mail.read(cx).settings().auto_update;
+        let sidebar_collapsed = mail.read(cx).settings().sidebar_open == Some(false);
         let (sidebar_w, list_w) = {
             let s = mail.read(cx).settings();
             (
@@ -258,6 +264,8 @@ impl Workspace {
             sidebar_w,
             list_w,
             resizing: None,
+            sidebar_collapsed,
+            sidebar_anim: (0, if sidebar_collapsed { ui::RAIL_W } else { sidebar_w }),
             tray,
             show_requests,
             _desktop_poll: None,
@@ -872,6 +880,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_goto_inbox))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(cx.listener(Self::on_open_extensions))
+            .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .relative()
             .size_full()
             .flex()
@@ -912,8 +921,8 @@ impl Render for Workspace {
             )
             // Dividers: the sidebar's spans the full height; the list's starts below
             // the title bar, which is a window drag area.
-            .child(self.resize_handle(Pane::Sidebar, self.sidebar_w, 0., cx))
-            .child(self.resize_handle(Pane::List, self.sidebar_w + self.list_w, ui::TITLEBAR_H, cx))
+            .when(!self.sidebar_collapsed, |d| d.child(self.resize_handle(Pane::Sidebar, self.sidebar_w, 0., cx)))
+            .child(self.resize_handle(Pane::List, self.sidebar_width_now() + self.list_w, ui::TITLEBAR_H, cx))
             .when(self.resizing.is_some(), |d| d.cursor(CursorStyle::ResizeLeftRight))
             .on_mouse_move(cx.listener(Self::on_resize_move))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, cx| this.finish_resize(cx)))
@@ -993,9 +1002,26 @@ impl Workspace {
                 self.sidebar_w = ui::pane_width(x, ui::SIDEBAR_RANGE, win - self.list_w - ui::READER_MIN);
             }
             Pane::List => {
-                self.list_w = ui::pane_width(x - self.sidebar_w, ui::LIST_RANGE, win - self.sidebar_w - ui::READER_MIN);
+                let side = self.sidebar_width_now();
+                self.list_w = ui::pane_width(x - side, ui::LIST_RANGE, win - side - ui::READER_MIN);
             }
         }
+        cx.notify();
+    }
+
+    /// The sidebar's width once any collapse/expand animation has finished.
+    pub fn sidebar_width_now(&self) -> f32 {
+        if self.sidebar_collapsed { ui::RAIL_W } else { self.sidebar_w }
+    }
+
+    /// Collapses the sidebar to icons, or expands it again (animated, remembered).
+    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        let from = self.sidebar_width_now();
+        self.sidebar_collapsed = !self.sidebar_collapsed;
+        self.sidebar_anim = (self.sidebar_anim.0 + 1, from);
+        self.account_menu = false;
+        let open = !self.sidebar_collapsed;
+        self.set_setting(|s| s.sidebar_open = Some(open), cx);
         cx.notify();
     }
 
