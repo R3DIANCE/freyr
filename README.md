@@ -13,7 +13,7 @@ It updates itself with signed releases, has a marketplace of free extensions, an
   <img alt="Freyr showing a message with a link, an attached photo and a right-to-left paragraph (sample data)" src="site/src/assets/app-dark.webp" width="100%">
 </picture>
 
-<sub>Screenshot of the current version with sample data. The website uses the same images; regenerate both with <code>powershell -File scripts/screenshots.ps1</code>.</sub>
+<sub>Screenshot of the current version with sample data. The website uses the same images; regenerate both with <code>bun scripts/screenshots.ts</code> (Windows).</sub>
 
 ## Install
 
@@ -198,8 +198,8 @@ On Windows you need the MSVC build tools.
 ## Releasing
 
 1. Bump `version` in the root `Cargo.toml` and add a section to `CHANGELOG.md`.
-2. If the UI changed, run `powershell -File scripts/screenshots.ps1` (Windows) to refresh the
-   README and website screenshots from the sample-data build.
+2. If the UI changed, run `bun scripts/screenshots.ts` (Windows) to refresh the README and
+   website screenshots from the sample-data build.
 3. Push a tag `vX.Y.Z` matching that version.
 
 The [release workflow](.github/workflows/release.yml) builds Windows, macOS (Apple silicon
