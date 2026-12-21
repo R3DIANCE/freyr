@@ -95,7 +95,9 @@ account menu.
   menu for compose, check mail, settings and quit; optional start at login
 - Desktop notifications for new mail (sender and subject, or a count only) and a choice
   of system sounds
-- Settings panel (`Ctrl+,`): theme, tray, login item, notifications, sounds, updates
+- Settings (`Ctrl+,`) in tabs (General, Notifications, Privacy, Extensions, Updates, About)
+  with a quick search across every setting (it's focused when Settings opens; `Esc`
+  clears it, then closes), and a scrollbar whenever the content doesn't fit
 - **In-app updates:** new releases install in the background, signature-checked, with no
   installer; the new version takes over silently while Freyr is in the tray (or via *Restart now*)
 - **What's new** panel with live release notes, next to the version in the sidebar

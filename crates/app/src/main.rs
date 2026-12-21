@@ -41,7 +41,13 @@ fn main() {
 
     // One Freyr per user: a second launch brings the running one forward.
     // A freshly updated binary first waits for its predecessor to exit.
-    let dir = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr");
+    // The sample-data build runs beside a real copy (screenshots) without
+    // handing off to it.
+    let dir = if cfg!(feature = "demo") {
+        std::env::temp_dir().join("Freyr-demo")
+    } else {
+        dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("Freyr")
+    };
     let wait = if update::was_updated() { Duration::from_secs(10) } else { Duration::ZERO };
     let show_requests = match instance::acquire(&dir, wait) {
         Ok(instance::Role::Primary(mut instance)) => {

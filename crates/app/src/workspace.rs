@@ -16,6 +16,7 @@ use crate::{
         changelog, extensions as market, message_list,
         reader_body::{self, ReaderBody}, reader, settings, sidebar, status_bar,
         text_input::{self, InputEvent, TextInput},
+        settings::SettingsState,
         setup::{SetupPage, SetupState},
         titlebar, ui, welcome,
     },
@@ -159,6 +160,7 @@ pub struct Workspace {
     accounts_seen: usize,
     pub list_scroll: ScrollHandle,
     pub settings_open: bool,
+    pub settings: SettingsState,
     pub changelog_open: bool,
     pub market: Market,
     pub privacy: Privacy,
@@ -270,6 +272,14 @@ impl Workspace {
         let mut subs = subs;
         // Filter the marketplace as you type.
         subs.push(cx.subscribe(&market.search, |_, _, _: &InputEvent, cx| cx.notify()));
+        // Settings search filters as you type, from the top of the results.
+        let settings_state = SettingsState::new(cx);
+        subs.push(cx.subscribe(&settings_state.search, |this, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Changed) {
+                this.settings.scroll.scroll_to_top();
+            }
+            cx.notify();
+        }));
         let accounts_seen = mail.read(cx).accounts.len();
         #[allow(unused_mut)]
         let mut this = Self {
@@ -278,6 +288,7 @@ impl Workspace {
             setup,
             accounts_seen,
             settings_open: false,
+            settings: settings_state,
             changelog_open: false,
             market,
             privacy: Privacy::default(),
@@ -300,8 +311,15 @@ impl Workspace {
             _subscriptions: subs,
         };
         #[cfg(feature = "demo")]
-        if std::env::var("FREYR_SETTINGS").is_ok() {
+        if let Ok(tab) = std::env::var("FREYR_SETTINGS") {
+            // FREYR_SETTINGS=1 or a tab name; FREYR_SETTINGS_SEARCH=<query> searches.
             this.settings_open = true;
+            if let Some(tab) = settings::Tab::from_name(&tab) {
+                this.settings.tab = tab;
+            }
+            if let Ok(q) = std::env::var("FREYR_SETTINGS_SEARCH") {
+                this.settings.search.update(cx, |s, cx| s.set_text(q, cx));
+            }
         }
         #[cfg(feature = "demo")]
         if std::env::var("FREYR_ACCOUNT_MENU").is_ok() {
@@ -517,11 +535,23 @@ impl Workspace {
 
     // --------------------------------------------------------------- settings
 
-    pub fn on_open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
         self.account_menu = false;
         self.market.open = false;
         self.changelog_open = false;
         self.settings_open = !self.settings_open;
+        if self.settings_open {
+            // Ready to type a search straight away.
+            window.focus(&self.settings.search.focus_handle(cx), cx);
+        }
+        cx.notify();
+    }
+
+    /// Shows one tab, leaving any search.
+    pub fn open_settings_tab(&mut self, tab: settings::Tab, cx: &mut Context<Self>) {
+        self.settings.tab = tab;
+        self.settings.search.update(cx, |s, cx| s.set_text("", cx));
+        self.settings.scroll.scroll_to_top();
         cx.notify();
     }
 
@@ -668,7 +698,8 @@ impl Workspace {
     }
 
     pub fn on_focus_search(&mut self, _: &FocusSearch, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.search.focus_handle(cx), cx);
+        let target = if self.settings_open { &self.settings.search } else { &self.search };
+        window.focus(&target.focus_handle(cx), cx);
     }
 
     fn on_cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
@@ -679,6 +710,11 @@ impl Workspace {
             return self.close_changelog(cx);
         }
         if self.settings_open {
+            // First Escape clears the search, the next one closes.
+            if !self.settings.query(cx).is_empty() {
+                self.settings.search.update(cx, |s, cx| s.set_text("", cx));
+                return;
+            }
             return self.close_settings(cx);
         }
         self.account_menu = false;
@@ -939,6 +975,11 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Closing Settings with its search focused would leave keys going
+        // nowhere: hand focus back so shortcuts keep working.
+        if !self.settings_open && self.settings.search.read(cx).is_focused(window) {
+            window.focus(&self.focus_handle, cx);
+        }
         // A newly added account (from any sign-in path) closes the setup screen.
         let count = self.mail.read(cx).accounts.len();
         if count > self.accounts_seen && self.setup.open {

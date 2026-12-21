@@ -8,6 +8,7 @@ pub mod message_list;
 pub mod reader;
 pub mod reader_body;
 pub mod rich_text;
+pub mod scrollbar;
 pub mod settings;
 pub mod setup;
 pub mod sidebar;
