@@ -2,12 +2,14 @@
 
 ## [Unreleased]
 
+- **One-click Google sign-in**: official builds can have Freyr's Google client built in, so choosing Gmail opens Google's sign-in page straight away, with no Google Cloud project to create. Builds from source still use your own client.
+
+## [0.3.4] - 2026-12-21
+
 - **Typing fixes**: Ctrl+Backspace and Ctrl+Delete delete a whole word (Option on macOS, and Cmd+Backspace deletes to the start of the line), and Shift+Enter starts a new line in replies. Shift+Backspace, Ctrl+Insert and Shift+Delete work as on Windows.
 - **Undo and redo** in every text field: Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on macOS). Typing undoes a word at a time.
-- **One-click Google sign-in**: official builds have Freyr's Google client built in, so choosing Gmail opens Google's sign-in page straight away, with no Google Cloud project to create. Builds from source still use your own client.
-- Choosing Gmail or Outlook now opens the browser immediately, and so do importing a Google client file and saving a Microsoft client ID. **Reopen browser** starts sign-in again if the window didn't open.
-- **Sign in again** goes straight to the account it's for, skipping Google's account chooser.
 - **Other mail server needs only your address and password**: Freyr finds the IMAP and SMTP servers itself (your domain's autoconfig, Thunderbird's provider database, DNS SRV records) and asks for them only if nothing is found. Custom domains hosted by Google Workspace or Microsoft 365 are recognised and sent to Google or Microsoft sign-in instead.
+- **Faster sign-in**: once Google or Microsoft sign-in is set up, choosing Gmail or Outlook opens the browser straight away, and so do importing a Google client file and saving a Microsoft client ID. **Reopen browser** starts again if the window didn't open, and **Sign in again** skips Google's account chooser.
 
 ## [0.3.3] - 2026-12-20
 
