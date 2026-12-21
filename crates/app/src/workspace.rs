@@ -109,6 +109,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-home", text_input::SelectHome, ti),
         KeyBinding::new("shift-end", text_input::SelectEnd, ti),
         KeyBinding::new("enter", text_input::Newline, ti),
+        // Shift+Enter is a line break too (no text event arrives for it).
+        KeyBinding::new("shift-enter", text_input::Newline, ti),
+        KeyBinding::new("shift-backspace", text_input::Backspace, ti),
         KeyBinding::new(sec!("a"), text_input::SelectAll, ti),
         KeyBinding::new(sec!("v"), text_input::Paste, ti),
         KeyBinding::new(sec!("c"), text_input::Copy, ti),
@@ -123,6 +126,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-shift-right", text_input::SelectWordRight, ti),
         KeyBinding::new("cmd-left", text_input::Home, ti),
         KeyBinding::new("cmd-right", text_input::End, ti),
+        KeyBinding::new("cmd-shift-left", text_input::SelectHome, ti),
+        KeyBinding::new("cmd-shift-right", text_input::SelectEnd, ti),
+        KeyBinding::new("alt-backspace", text_input::DeleteWordLeft, ti),
+        KeyBinding::new("alt-delete", text_input::DeleteWordRight, ti),
+        KeyBinding::new("cmd-backspace", text_input::DeleteToLineStart, ti),
     ]);
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([
@@ -130,6 +138,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-right", text_input::WordRight, ti),
         KeyBinding::new("ctrl-shift-left", text_input::SelectWordLeft, ti),
         KeyBinding::new("ctrl-shift-right", text_input::SelectWordRight, ti),
+        KeyBinding::new("ctrl-backspace", text_input::DeleteWordLeft, ti),
+        KeyBinding::new("ctrl-delete", text_input::DeleteWordRight, ti),
+        KeyBinding::new("ctrl-insert", text_input::Copy, ti),
+        KeyBinding::new("shift-delete", text_input::Cut, ti),
     ]);
 }
 

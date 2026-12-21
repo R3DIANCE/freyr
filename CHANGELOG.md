@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Typing fixes**: Ctrl+Backspace and Ctrl+Delete delete a whole word (Option on macOS, and Cmd+Backspace deletes to the start of the line), and Shift+Enter starts a new line in replies. Shift+Backspace, Ctrl+Insert and Shift+Delete work as on Windows.
 - **One-click Google sign-in**: official builds have Freyr's Google client built in, so choosing Gmail opens Google's sign-in page straight away, with no Google Cloud project to create. Builds from source still use your own client.
 - Choosing Gmail or Outlook now opens the browser immediately, and so do importing a Google client file and saving a Microsoft client ID. **Reopen browser** starts sign-in again if the window didn't open.
 - **Sign in again** goes straight to the account it's for, skipping Google's account chooser.

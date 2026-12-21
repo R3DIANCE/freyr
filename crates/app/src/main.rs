@@ -17,6 +17,8 @@ mod update;
 mod updater;
 mod util;
 mod workspace;
+#[cfg(test)]
+mod hotkeys;
 
 use std::{borrow::Cow, time::Duration};
 

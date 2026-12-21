@@ -19,7 +19,7 @@ actions!(
     [
         Backspace, Delete, Left, Right, Up, Down, WordLeft, WordRight, SelectLeft, SelectRight,
         SelectUp, SelectDown, SelectWordLeft, SelectWordRight, SelectAll, Home, End, SelectHome,
-        SelectEnd, Paste, Cut, Copy, Newline,
+        SelectEnd, Paste, Cut, Copy, Newline, DeleteWordLeft, DeleteWordRight, DeleteToLineStart,
     ]
 );
 
@@ -208,6 +208,36 @@ impl TextInput {
                 return;
             }
             self.select_to(next, w, cx)
+        }
+        self.replace_text_in_range(None, "", w, cx)
+    }
+
+    /// Ctrl+Backspace (Option+Backspace on macOS): deletes back to the start
+    /// of the previous word, or the selection if there is one.
+    fn delete_word_left(&mut self, _: &DeleteWordLeft, w: &mut Window, cx: &mut Context<Self>) {
+        let target = self.previous_word(self.cursor_offset());
+        self.delete_to(target, w, cx);
+    }
+
+    /// Ctrl+Delete (Option+Delete on macOS): deletes to the end of the next word.
+    fn delete_word_right(&mut self, _: &DeleteWordRight, w: &mut Window, cx: &mut Context<Self>) {
+        let target = self.next_word(self.cursor_offset());
+        self.delete_to(target, w, cx);
+    }
+
+    /// Cmd+Backspace on macOS: deletes back to the start of the line.
+    fn delete_to_line_start(&mut self, _: &DeleteToLineStart, w: &mut Window, cx: &mut Context<Self>) {
+        let target = self.line_start(self.cursor_offset());
+        self.delete_to(target, w, cx);
+    }
+
+    /// Deletes the selection, or from the caret to `target` when nothing is selected.
+    fn delete_to(&mut self, target: usize, w: &mut Window, cx: &mut Context<Self>) {
+        if self.selected_range.is_empty() {
+            if target == self.cursor_offset() {
+                return;
+            }
+            self.select_to(target, w, cx);
         }
         self.replace_text_in_range(None, "", w, cx)
     }
@@ -582,6 +612,9 @@ impl Render for TextInput {
             .min_w(px(0.))
             .on_action(cx.listener(Self::backspace))
             .on_action(cx.listener(Self::delete))
+            .on_action(cx.listener(Self::delete_word_left))
+            .on_action(cx.listener(Self::delete_word_right))
+            .on_action(cx.listener(Self::delete_to_line_start))
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))
             .on_action(cx.listener(Self::up))

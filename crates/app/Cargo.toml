@@ -52,3 +52,7 @@ windows-sys = { version = "0.61", features = [
 # Embeds the app icon (resource #1, which GPUI uses for the window and taskbar).
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
+
+[dev-dependencies]
+# Headless windows and simulated keystrokes for the keyboard tests (hotkeys.rs).
+gpui = { workspace = true, features = ["test-support"] }

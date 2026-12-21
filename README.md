@@ -106,6 +106,10 @@ account menu.
 - Keyboard first: `j/k` move, `s` star, `u` read, `e` archive, `#` trash, `r` reply,
   `a` reply all, `f` forward, `c` compose, `/` search, `t` theme, `o` open in the web client;
   `Ctrl+,` settings, `Ctrl+Shift+X` extensions (`Cmd` on macOS)
+- Text fields edit like the rest of your system: `Ctrl+Backspace` / `Ctrl+Delete` delete a
+  word (`Option` on macOS, plus `Cmd+Backspace` for the whole line), `Ctrl+←/→` jump by
+  word, `Shift+Enter` starts a new line, `Ctrl+Enter` sends. Every shortcut is covered by
+  tests in [`crates/app/src/hotkeys.rs`](crates/app/src/hotkeys.rs)
 
 ## Updates
 
