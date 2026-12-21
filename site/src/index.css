@@ -199,3 +199,16 @@ html[data-motion="reduce"] *::after {
     0 -3px 12px color-mix(in srgb, currentColor 22%, transparent),
     0 -7px 42px color-mix(in srgb, currentColor 12%, transparent);
 }
+
+/* Prose in the legal pages (privacy/, terms/). */
+.legal { color: var(--muted); line-height: 1.7; }
+.legal > * + * { margin-top: 0.9em; }
+.legal h3 { color: var(--fg); font-weight: 600; font-size: 15px; margin-top: 1.6em; }
+.legal strong { color: var(--fg); font-weight: 600; }
+.legal a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 40%, transparent); text-underline-offset: 2px; }
+.legal a:hover { text-decoration-color: var(--accent); }
+.legal ul { list-style: disc; padding-left: 1.25em; }
+.legal ul > li + li { margin-top: 0.4em; }
+.legal li::marker { color: var(--placeholder); }
+.legal code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.88em; color: var(--purple); }
+.legal blockquote { border-left: 2px solid var(--accent); padding: 0.25em 0 0.25em 1em; color: var(--fg); }

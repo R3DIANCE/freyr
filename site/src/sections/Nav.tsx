@@ -13,7 +13,8 @@ const LINKS = [
   { href: "#build", label: "Build" },
 ];
 
-export function Nav() {
+/** `home` is the relative path to the landing page: "" on it, "../" on a subpage. */
+export function Nav({ home = "" }: { home?: string }) {
   const theme = useTheme();
   const next = theme === "dark" ? "light" : "dark";
   const still = useReducedMotion();
@@ -25,14 +26,14 @@ export function Nav() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
       <nav aria-label="Primary" className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <a href="#top" aria-label="Freyr home" className="rounded-md">
+        <a href={home || "#top"} aria-label="Freyr home" className="rounded-md">
           <Logo />
         </a>
 
         <ul className="hidden items-center gap-7 md:flex">
           {LINKS.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="text-[13px] text-muted transition-colors hover:text-fg">
+              <a href={home + l.href} className="text-[13px] text-muted transition-colors hover:text-fg">
                 {l.label}
               </a>
             </li>

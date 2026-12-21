@@ -3,10 +3,11 @@ import { LICENSE_URL, RELEASES_URL, REPO_URL } from "../config";
 
 const linkCls = "text-muted transition-colors hover:text-fg";
 
-export function Footer() {
+/** `home` is the relative path to the landing page: "" on it, "../" on a subpage. */
+export function Footer({ home = "" }: { home?: string }) {
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 text-[13px] sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 text-[13px] sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Logo />
           <p className="mt-4 max-w-sm text-placeholder">
@@ -24,6 +25,15 @@ export function Footer() {
             <li><a className={linkCls} href={REPO_URL} target="_blank" rel="noreferrer">Source code</a></li>
             <li><a className={linkCls} href={RELEASES_URL} target="_blank" rel="noreferrer">Releases</a></li>
             <li><a className={linkCls} href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer">Issues</a></li>
+          </ul>
+        </nav>
+
+        <nav aria-label="Legal">
+          <h2 className="mb-3 text-[11px] uppercase tracking-[0.08em] text-placeholder">Legal</h2>
+          <ul className="space-y-2">
+            <li><a className={linkCls} href={`${home}privacy/`}>Privacy Policy</a></li>
+            <li><a className={linkCls} href={`${home}terms/`}>Terms of Service</a></li>
+            <li><a className={linkCls} href={LICENSE_URL} target="_blank" rel="noreferrer">License</a></li>
           </ul>
         </nav>
 

@@ -44,6 +44,10 @@ function NoTracking() {
             The ping is Freyr's only telemetry. It downloads a 1-byte file from GitHub and sends no identifiers, settings
             or mail data. Turn it off in Settings → Privacy. Development builds never send it. The live count is at the top of this page.
           </p>
+          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-placeholder">
+            The details, including how Google user data is handled, are in the{" "}
+            <a href="privacy/" className="text-muted underline decoration-line-strong underline-offset-2 hover:text-fg">Privacy Policy</a>.
+          </p>
         </div>
       </div>
     </div>

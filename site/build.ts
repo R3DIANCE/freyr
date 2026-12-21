@@ -7,6 +7,10 @@
 import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import tailwind from "bun-plugin-tailwind";
+import { createElement, type ComponentType } from "react";
+import { renderToString } from "react-dom/server";
+import { PrivacyPolicy } from "./src/legal/PrivacyPolicy.tsx";
+import { TermsOfService } from "./src/legal/TermsOfService.tsx";
 import { BASE_PATH, REPO_SLUG, REPO_URL, SITE_URL } from "./src/config.ts";
 
 const outdir = "./dist";
@@ -57,7 +61,8 @@ const stars = await fetchStars();
 await rm(outdir, { recursive: true, force: true });
 
 const result = await Bun.build({
-  entrypoints: ["./index.html"],
+  // The landing page plus the standalone legal pages (served at privacy/ and terms/).
+  entrypoints: ["./index.html", "./privacy/index.html", "./terms/index.html"],
   outdir,
   target: "browser",
   minify: true,
@@ -78,12 +83,34 @@ if (!result.success) {
   process.exit(1);
 }
 
-// Open Graph and canonical tags need absolute URLs.
-const htmlFile = Bun.file(`${outdir}/index.html`);
-const html = (await htmlFile.text())
-  .replaceAll("%SITE_URL%", SITE_URL)
-  .replaceAll("%REPO_URL%", REPO_URL);
-await Bun.write(htmlFile, html);
+// Legal pages are prerendered, so they read without JavaScript (and by crawlers
+// such as Google's OAuth verification review); the client then hydrates them.
+const PRERENDER: Record<string, ComponentType> = {
+  "privacy/index.html": PrivacyPolicy,
+  "terms/index.html": TermsOfService,
+};
+
+for (const page of ["index.html", ...Object.keys(PRERENDER)]) {
+  const htmlFile = Bun.file(`${outdir}/${page}`);
+  if (!(await htmlFile.exists())) {
+    console.error(`error: ${page} missing from the build output`);
+    process.exit(1);
+  }
+  // Open Graph and canonical tags need absolute URLs.
+  let html = (await htmlFile.text())
+    .replaceAll("%SITE_URL%", SITE_URL)
+    .replaceAll("%REPO_URL%", REPO_URL);
+  const component = PRERENDER[page];
+  if (component) {
+    const markup = renderToString(createElement(component));
+    if (!html.includes('<div id="root"></div>')) {
+      console.error(`error: no empty #root in ${page}`);
+      process.exit(1);
+    }
+    html = html.replace('<div id="root"></div>', () => `<div id="root">${markup}</div>`);
+  }
+  await Bun.write(htmlFile, html);
+}
 
 // Static files served as-is: .nojekyll, 404.html, og-image.png.
 await cp("./public", outdir, { recursive: true });

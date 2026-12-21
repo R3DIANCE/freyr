@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terms of Service · Freyr</title>
+    <meta name="description" content="The terms for using Freyr, the free, open-source desktop mail client, its official builds, built-in sign-in clients, updates and website." />
+    <meta name="theme-color" content="#131519" />
+    <link rel="icon" type="image/svg+xml" href="../src/assets/favicon.svg" />
+    <link rel="stylesheet" href="../src/index.css" />
+    <link rel="canonical" href="%SITE_URL%terms/" />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Freyr" />
+    <meta property="og:title" content="Terms of Service · Freyr" />
+    <meta property="og:description" content="The terms for using Freyr, the free, open-source desktop mail client, its official builds, built-in sign-in clients, updates and website." />
+    <meta property="og:url" content="%SITE_URL%terms/" />
+    <meta property="og:image" content="%SITE_URL%og-image.png" />
+    <meta name="twitter:card" content="summary" />
+
+    <script>
+      try {
+        var t = localStorage.getItem("freyr-theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        var m = localStorage.getItem("freyr-motion");
+        document.documentElement.dataset.motion = m === "off" ? "reduce" : "full";
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p style="font-family: sans-serif; padding: 2rem">
+        This page needs JavaScript. The same text is in the project's repository on <a href="%REPO_URL%">GitHub</a>.
+      </p>
+    </noscript>
+    <script type="module" src="../src/legal/terms.tsx"></script>
+  </body>
+</html>
