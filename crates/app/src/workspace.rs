@@ -117,6 +117,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(sec!("c"), text_input::Copy, ti),
         KeyBinding::new(sec!("x"), text_input::Cut, ti),
         KeyBinding::new("shift-insert", text_input::Paste, ti),
+        KeyBinding::new(sec!("z"), text_input::Undo, ti),
+        KeyBinding::new(sec!("shift-z"), text_input::Redo, ti),
     ]);
     #[cfg(target_os = "macos")]
     cx.bind_keys([
@@ -140,6 +142,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-right", text_input::SelectWordRight, ti),
         KeyBinding::new("ctrl-backspace", text_input::DeleteWordLeft, ti),
         KeyBinding::new("ctrl-delete", text_input::DeleteWordRight, ti),
+        KeyBinding::new("ctrl-y", text_input::Redo, ti),
         KeyBinding::new("ctrl-insert", text_input::Copy, ti),
         KeyBinding::new("shift-delete", text_input::Cut, ti),
     ]);

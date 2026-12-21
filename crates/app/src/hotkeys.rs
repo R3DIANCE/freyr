@@ -144,6 +144,8 @@ fn text_editing_bindings(cx: &mut TestAppContext) {
         (sec("v"), "Paste"),
         (sec("c"), "Copy"),
         (sec("x"), "Cut"),
+        (sec("z"), "Undo"),
+        (sec("shift-z"), "Redo"),
     ];
     if cfg!(target_os = "macos") {
         expect.extend([
@@ -167,6 +169,7 @@ fn text_editing_bindings(cx: &mut TestAppContext) {
             ("ctrl-shift-right", "SelectWordRight"),
             ("ctrl-backspace", "DeleteWordLeft"),
             ("ctrl-delete", "DeleteWordRight"),
+            ("ctrl-y", "Redo"),
             ("ctrl-insert", "Copy"),
             ("shift-delete", "Cut"),
         ]);
@@ -264,4 +267,53 @@ fn single_line_enter_submits_instead_of_breaking(cx: &mut TestAppContext) {
     let (input, cx) = field(cx, "search", false);
     cx.simulate_keystrokes("shift-enter enter");
     assert_eq!(text(&input, cx), "search");
+}
+
+#[gpui::test]
+fn undo_and_redo(cx: &mut TestAppContext) {
+    let (input, cx) = field(cx, "", true);
+    cx.simulate_input("Hello");
+    cx.simulate_input(" ");
+    cx.simulate_input("world");
+    assert_eq!(text(&input, cx), "Hello world");
+    // Typed characters undo a word at a time.
+    cx.simulate_keystrokes(&sec("z"));
+    assert_eq!(text(&input, cx), "Hello ");
+    cx.simulate_keystrokes(&sec("z"));
+    assert_eq!(text(&input, cx), "Hello");
+    cx.simulate_keystrokes(&sec("shift-z"));
+    assert_eq!(text(&input, cx), "Hello ");
+    if !cfg!(target_os = "macos") {
+        cx.simulate_keystrokes("ctrl-y");
+        assert_eq!(text(&input, cx), "Hello world");
+    } else {
+        cx.simulate_keystrokes("cmd-shift-z");
+    }
+    // Deletes are their own steps, and a new edit drops the redo history.
+    let word_left = if cfg!(target_os = "macos") { "alt-backspace" } else { "ctrl-backspace" };
+    cx.simulate_keystrokes(word_left);
+    assert_eq!(text(&input, cx), "Hello ");
+    cx.simulate_keystrokes(&sec("z"));
+    assert_eq!(text(&input, cx), "Hello world");
+    cx.simulate_keystrokes(&format!("{} {}", sec("a"), sec("x")));
+    assert_eq!(text(&input, cx), "");
+    cx.simulate_keystrokes(&sec("z"));
+    assert_eq!(text(&input, cx), "Hello world");
+    // Undo restores the selection too, so typing now would replace it.
+    cx.simulate_keystrokes("end");
+    cx.simulate_input("!");
+    cx.simulate_keystrokes(&sec("shift-z"));
+    assert_eq!(text(&input, cx), "Hello world!", "nothing to redo after a new edit");
+    // Nothing left to undo past the start leaves the text alone.
+    for _ in 0..10 {
+        cx.simulate_keystrokes(&sec("z"));
+    }
+    assert_eq!(text(&input, cx), "");
+}
+
+#[gpui::test]
+fn text_set_by_the_app_is_not_undone(cx: &mut TestAppContext) {
+    let (input, cx) = field(cx, "> quoted reply", true);
+    cx.simulate_keystrokes(&sec("z"));
+    assert_eq!(text(&input, cx), "> quoted reply");
 }

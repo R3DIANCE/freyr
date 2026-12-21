@@ -20,11 +20,20 @@ actions!(
         Backspace, Delete, Left, Right, Up, Down, WordLeft, WordRight, SelectLeft, SelectRight,
         SelectUp, SelectDown, SelectWordLeft, SelectWordRight, SelectAll, Home, End, SelectHome,
         SelectEnd, Paste, Cut, Copy, Newline, DeleteWordLeft, DeleteWordRight, DeleteToLineStart,
+        Undo, Redo,
     ]
 );
 
 /// Hard cap so a giant paste cannot freeze layout.
 const MAX_LEN: usize = 1_000_000;
+/// Undo steps kept per field.
+const MAX_UNDO: usize = 500;
+
+/// The text and selection before an edit, for undo and redo.
+struct Snapshot {
+    content: String,
+    selection: Range<usize>,
+}
 
 pub enum InputEvent {
     Changed,
@@ -44,6 +53,10 @@ pub struct TextInput {
     layout: Option<Layout>,
     is_selecting: bool,
     scroll_x: Pixels,
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
+    /// The last edit was typing, so the next keystroke joins its undo step.
+    typing: bool,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -62,6 +75,9 @@ impl TextInput {
             layout: None,
             is_selecting: false,
             scroll_x: px(0.),
+            undo: Vec::new(),
+            redo: Vec::new(),
+            typing: false,
         }
     }
 
@@ -87,6 +103,10 @@ impl TextInput {
         }
         truncate(&mut text, MAX_LEN);
         self.content = text;
+        // Text set by the app (a reply's quote, a cleared form) isn't undoable.
+        self.undo.clear();
+        self.redo.clear();
+        self.typing = false;
         self.selected_range = self.content.len()..self.content.len();
         self.marked_range = None;
         cx.emit(InputEvent::Changed);
@@ -242,6 +262,55 @@ impl TextInput {
         self.replace_text_in_range(None, "", w, cx)
     }
 
+    fn undo(&mut self, _: &Undo, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(prev) = self.undo.pop() {
+            let current = self.snapshot();
+            self.redo.push(current);
+            self.restore(prev, w, cx);
+        }
+    }
+
+    fn redo(&mut self, _: &Redo, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some(next) = self.redo.pop() {
+            let current = self.snapshot();
+            self.undo.push(current);
+            self.restore(next, w, cx);
+        }
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        Snapshot { content: self.content.clone(), selection: self.selected_range.clone() }
+    }
+
+    fn restore(&mut self, s: Snapshot, w: &mut Window, cx: &mut Context<Self>) {
+        self.content = s.content;
+        let len = self.content.len();
+        self.selected_range = s.selection.start.min(len)..s.selection.end.min(len);
+        self.selection_reversed = false;
+        self.marked_range = None;
+        self.typing = false;
+        w.notify_text_input_changed(&self.focus_handle);
+        cx.emit(InputEvent::Changed);
+        cx.notify();
+    }
+
+    /// Saves an undo step before an edit. Consecutive typed characters share
+    /// one step (a word at a time, as in most editors); anything else starts one.
+    fn record_edit(&mut self, range: &Range<usize>, new_text: &str) {
+        if range.is_empty() && new_text.is_empty() {
+            return;
+        }
+        let typed = range.is_empty() && new_text.chars().count() == 1 && !new_text.chars().any(char::is_whitespace);
+        if !(typed && self.typing) {
+            self.undo.push(self.snapshot());
+            if self.undo.len() > MAX_UNDO {
+                self.undo.remove(0);
+            }
+        }
+        self.typing = typed;
+        self.redo.clear();
+    }
+
     fn newline(&mut self, _: &Newline, w: &mut Window, cx: &mut Context<Self>) {
         if self.multiline {
             self.replace_text_in_range(None, "\n", w, cx);
@@ -309,6 +378,8 @@ impl TextInput {
     // ------------------------------------------------------------ helpers
 
     fn move_to(&mut self, offset: usize, w: &Window, cx: &mut Context<Self>) {
+        // Moving the caret ends the current typing step.
+        self.typing = false;
         self.selected_range = offset..offset;
         self.selection_reversed = false;
         w.notify_text_selection_changed(&self.focus_handle);
@@ -531,6 +602,10 @@ impl EntityInputHandler for TextInput {
             .map(|r| self.range_from_utf16(r))
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
+        // Committing an IME composition belongs to the step that started it.
+        if self.marked_range.is_none() {
+            self.record_edit(&range, new_text);
+        }
         let end = self.splice(range, new_text).unwrap_or(0);
         self.selected_range = end..end;
         self.selection_reversed = false;
@@ -554,6 +629,10 @@ impl EntityInputHandler for TextInput {
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
         let start = range.start.min(self.content.len());
+        if self.marked_range.is_none() {
+            self.record_edit(&range, new_text);
+            self.typing = false;
+        }
         let end = self.splice(range, new_text).unwrap_or(start);
         self.marked_range = (end > start).then_some(start..end);
         let start16 = self.offset_to_utf16(start);
@@ -615,6 +694,8 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::delete_word_left))
             .on_action(cx.listener(Self::delete_word_right))
             .on_action(cx.listener(Self::delete_to_line_start))
+            .on_action(cx.listener(Self::undo))
+            .on_action(cx.listener(Self::redo))
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))
             .on_action(cx.listener(Self::up))
