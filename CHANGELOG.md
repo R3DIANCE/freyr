@@ -4,6 +4,11 @@
 
 - **One-click Google sign-in**: official builds can have Freyr's Google client built in, so choosing Gmail opens Google's sign-in page straight away, with no Google Cloud project to create. Builds from source still use your own client.
 
+## [0.3.5] - 2026-12-21
+
+- **Redesigned Settings**: tabs for General, Notifications, Privacy, Extensions, Updates and About, and a search box that finds any setting as you type (also by related words, like "startup" or "telemetry"), with match counts on each tab. The search is ready to type into when Settings opens; Esc clears it, then closes Settings.
+- **Visible scrollbar** in Settings when its content doesn't fit. Drag it, or click the track to jump a page. "Where Freyr connects" now has its own row under Privacy.
+
 ## [0.3.4] - 2026-12-21
 
 - **Typing fixes**: Ctrl+Backspace and Ctrl+Delete delete a whole word (Option on macOS, and Cmd+Backspace deletes to the start of the line), and Shift+Enter starts a new line in replies. Shift+Backspace, Ctrl+Insert and Shift+Delete work as on Windows.
