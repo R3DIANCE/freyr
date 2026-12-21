@@ -34,6 +34,11 @@ const sections: LegalSection[] = [
           These Terms additionally cover things the license does not: the official binaries we publish, the OAuth clients registered to the
           project, the update and extension services, and this website.
         </p>
+        <p>
+          Freyr includes third-party components under their own licenses, including the IBM Plex Sans font (SIL Open Font License 1.1), Lucide icons
+          (ISC) and provider logos from SVG Logos and Simple Icons (CC0), theSVG (MIT) and selfh.st/icons (CC BY 4.0). Those licenses apply to those
+          components.
+        </p>
       </>
     ),
   },
@@ -56,8 +61,9 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          The Service connects to third-party services, including Google (Gmail), Microsoft (Outlook and Microsoft 365), Apple (iCloud), other
-          IMAP/SMTP providers and GitHub. Your use of those services is governed by their own terms and policies, such as the{" "}
+          The Service connects to third-party services, including Google (Gmail), Microsoft (Outlook.com, Hotmail and Microsoft 365), Apple (iCloud),
+          Yahoo, AOL, Fastmail, Zoho, GMX, mail.com, Yandex, Proton Mail (through Proton Mail Bridge), other IMAP/SMTP providers, GitHub, and, when
+          looking up mail servers, Mozilla's Thunderbird provider database and Cloudflare's DNS. Your use of those services is governed by their own terms and policies, such as the{" "}
           <Ext href="https://policies.google.com/terms">Google Terms of Service</Ext> and the{" "}
           <Ext href="https://www.microsoft.com/servicesagreement">Microsoft Services Agreement</Ext>, and you must follow them when using Freyr.
         </p>
@@ -98,8 +104,14 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Official builds check GitHub for new versions and can download and install signed updates, which may add, change or remove features. You
-          can choose when to install an update.
+          Official builds check GitHub for new versions shortly after launch and every 6 hours. By default, a new version is downloaded in the
+          background, its signature is checked, and it replaces the running app the next time Freyr is hidden in the tray or when you choose{" "}
+          <strong>Restart now</strong>. Updates may add, change or remove features. You can turn automatic installs off in{" "}
+          <strong>Settings → Updates</strong> and install updates manually instead.
+        </p>
+        <p>
+          Release binaries are signed by the project for the updater but are not yet code-signed with an operating-system certificate, so Windows
+          SmartScreen or macOS Gatekeeper may ask you to confirm the first launch. Download Freyr only from the project's GitHub Releases page.
         </p>
         <p>
           Extensions in the catalog are free and ship inside Freyr as part of its code. Installing one does not run code downloaded from the
@@ -114,7 +126,7 @@ const sections: LegalSection[] = [
     body: (
       <p>
         Freyr has no server and does not collect your mail or personal data. The <a href={`${HOME}privacy/`}>Privacy Policy</a> explains exactly
-        what the app accesses, how Google and Microsoft user data are handled, and the optional anonymous usage ping. It is part of these Terms.
+        what the app accesses, how Google and Microsoft user data are handled, and the optional anonymous user count. It is part of these Terms.
       </p>
     ),
   },
@@ -183,9 +195,9 @@ const sections: LegalSection[] = [
     title: "Trademarks",
     body: (
       <p>
-        Freyr is an independent project and is not affiliated with, endorsed by or sponsored by Google LLC, Microsoft Corporation, Apple Inc. or Zed
-        Industries, Inc. Gmail, Google, Outlook, Microsoft 365, iCloud and other names are trademarks of their respective owners and are used only to
-        describe compatibility. The Apache License does not grant permission to use the Freyr name or logo except to describe the origin of the work.
+        Freyr is an independent project and is not affiliated with, endorsed by or sponsored by Google LLC, Microsoft Corporation, Apple Inc., Zed
+        Industries, Inc. or any mail provider. Gmail, Google, Outlook, Microsoft 365, iCloud and other product names and logos are trademarks of
+        their respective owners and are used only to identify services. The Apache License does not grant permission to use the Freyr name or logo except to describe the origin of the work.
       </p>
     ),
   },
