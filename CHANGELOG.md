@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-21
+
+- **Google sign-in works again**: official builds use Freyr's new Google client. The previous one was removed, so signing in with Google failed with "The OAuth client was deleted".
 - **One-click Google sign-in**: official builds can have Freyr's Google client built in, so choosing Gmail opens Google's sign-in page straight away, with no Google Cloud project to create. Builds from source still use your own client.
 
 ## [0.3.5] - 2026-12-21
